@@ -1,12 +1,13 @@
 import {
-  COOKIE_NAME,
+  getCookieName,
   isAuthConfigured,
+  isTokenRevoked,
   parseCookies,
   setNoStoreHeaders,
   verifySessionToken,
 } from '../_lib/auth.js'
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   setNoStoreHeaders(res)
 
   if (req.method !== 'GET') {
@@ -15,17 +16,18 @@ export default function handler(req, res) {
   }
 
   if (!isAuthConfigured()) {
-    return res.status(503).json({
-      authenticated: false,
-      misconfigured: true,
-    })
+    return res.status(503).json({ authenticated: false })
   }
 
   const cookies = parseCookies(req)
-  const token = cookies[COOKIE_NAME]
-  const payload = verifySessionToken(token, process.env.ADMIN_SESSION_SECRET)
+  const token = cookies[getCookieName()]
+  const payload = verifySessionToken(
+    token,
+    process.env.ADMIN_SESSION_SECRET,
+    process.env.ADMIN_EMAIL,
+  )
 
-  if (!payload) {
+  if (!payload || (await isTokenRevoked(payload.jti))) {
     return res.status(401).json({ authenticated: false })
   }
 

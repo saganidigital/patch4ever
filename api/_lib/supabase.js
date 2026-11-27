@@ -1,4 +1,6 @@
 // Server-side Supabase PostgREST helper (uses native fetch, zero extra dependencies)
+import { DEFAULT_CATALOG_CONFIG, calculateOrderPricing } from '../../shared/pricing.js'
+import { isValidEmail, validateCatalogConfig } from '../../shared/validation.js'
 
 export const VALID_ORDER_STATUSES = [
   'proof-pending',
@@ -10,13 +12,19 @@ export const VALID_ORDER_STATUSES = [
   'cancelled',
 ]
 
+const ALLOWED_ORDER_SOURCES = ['Order Page', 'Free Quote']
+const ARTWORK_KEY_RE = /^[a-zA-Z0-9][a-zA-Z0-9/_.-]{0,249}$/
+
 export function isSupabaseConfigured() {
   const url = process.env.SUPABASE_URL?.trim()
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
   return Boolean(url && key && /^https?:\/\//i.test(url))
 }
 
-export async function supabaseFetch(tablePath, { method = 'GET', body, query = '', prefer } = {}) {
+export async function supabaseFetch(
+  tablePath,
+  { method = 'GET', body, query = '', prefer, returnMeta = false } = {},
+) {
   const baseUrl = process.env.SUPABASE_URL.trim().replace(/\/+$/, '')
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY.trim()
   const qs = query ? (query.startsWith('?') ? query : `?${query}`) : ''
@@ -60,59 +68,188 @@ export async function supabaseFetch(tablePath, { method = 'GET', body, query = '
     throw err
   }
 
+  if (returnMeta) {
+    return {
+      data,
+      status: res.status,
+      headers: res.headers,
+      contentRange: res.headers.get('content-range') || '',
+    }
+  }
+
   return data
 }
 
-function cleanStr(val, maxLen, fallback = '') {
-  if (typeof val !== 'string') return fallback
-  return val.trim().slice(0, maxLen)
-}
-
-function clampNum(val, min, max, fallback) {
-  const n = Number(val)
-  if (!Number.isFinite(n)) return fallback
-  return Math.min(max, Math.max(min, n))
-}
-
-export function mapOrderToRow(data) {
-  const qty = Math.round(clampNum(data?.qty, 1, 1000000, 10))
-  const unitPrice = Number(clampNum(data?.unitPrice, 0, 10000, 0).toFixed(2))
-  const totalPrice = Number(clampNum(data?.totalPrice, 0, 10000000, unitPrice * qty).toFixed(2))
-  const status = VALID_ORDER_STATUSES.includes(data?.status) ? data.status : 'proof-pending'
-
-  return {
-    source: cleanStr(data?.source, 40, 'Order Page') || 'Order Page',
-    status,
-    patch_type: cleanStr(data?.patchType, 40, 'embroidered') || 'embroidered',
-    shape: cleanStr(data?.shape, 60, 'Custom') || 'Custom',
-    width: cleanStr(String(data?.width ?? '3.00'), 16, '3.00'),
-    height: cleanStr(String(data?.height ?? '3.00'), 16, '3.00'),
-    size: Number(clampNum(data?.size, 0.5, 24, 3).toFixed(2)),
-    coverage: cleanStr(data?.coverage, 80, 'Standard') || 'Standard',
-    border: cleanStr(data?.border, 60, 'Merrowed Border') || 'Merrowed Border',
-    backing: cleanStr(data?.backing, 60, 'No Backing (Sew-On)') || 'No Backing (Sew-On)',
-    upgrades: Array.isArray(data?.upgrades)
-      ? data.upgrades.slice(0, 10).map((u) => cleanStr(String(u), 80)).filter(Boolean)
-      : [],
-    qty,
-    rush: Boolean(data?.rush),
-    unit_price: unitPrice,
-    total_price: totalPrice,
-    customer_name: cleanStr(data?.customerName, 100),
-    email: cleanStr(data?.email, 150).toLowerCase(),
-    phone: cleanStr(data?.phone, 30),
-    company: cleanStr(data?.company, 120),
-    address: cleanStr(data?.address, 250),
-    in_hands_date: cleanStr(data?.inHandsDate, 30),
-    artwork_name: cleanStr(data?.artworkName, 180, 'No file uploaded') || 'No file uploaded',
-    notes: cleanStr(data?.notes, 2000),
-    admin_notes: cleanStr(data?.adminNotes, 2000),
+export function parseContentRangeTotal(contentRange, fallbackLength = 0) {
+  if (typeof contentRange !== 'string' || !contentRange.trim()) {
+    return fallbackLength
   }
+  const match = /\/(\d+|\*)$/.exec(contentRange.trim())
+  if (!match) return fallbackLength
+  if (match[1] === '*') return fallbackLength
+  const total = Number(match[1])
+  return Number.isFinite(total) && total >= 0 ? total : fallbackLength
+}
+
+export async function fetchActiveCatalog() {
+  if (!isSupabaseConfigured()) {
+    return DEFAULT_CATALOG_CONFIG
+  }
+  try {
+    const rows = await supabaseFetch('catalog_config', {
+      method: 'GET',
+      query: 'select=config&id=eq.default&limit=1',
+    })
+    const stored = Array.isArray(rows) && rows[0]?.config ? rows[0].config : null
+    if (!stored) return DEFAULT_CATALOG_CONFIG
+    const validated = validateCatalogConfig(stored)
+    if (!validated.ok) {
+      console.warn('[catalog] Invalid stored catalog_config; falling back to defaults')
+      return DEFAULT_CATALOG_CONFIG
+    }
+    return validated.config
+  } catch (err) {
+    console.warn('[catalog] Failed to load catalog_config; falling back to defaults:', err?.message || 'error')
+    return DEFAULT_CATALOG_CONFIG
+  }
+}
+
+function validateOptionalText(value, fieldLabel, maxLen) {
+  if (value === undefined || value === null) {
+    return { ok: true, value: '' }
+  }
+  if (typeof value !== 'string') {
+    return { ok: false, error: `${fieldLabel} must be a string.` }
+  }
+  if (value.includes('\0')) {
+    return { ok: false, error: `${fieldLabel} contains invalid characters.` }
+  }
+  const trimmed = value.trim()
+  if (trimmed.length > maxLen) {
+    return { ok: false, error: `${fieldLabel} cannot exceed ${maxLen} characters.` }
+  }
+  return { ok: true, value: trimmed }
+}
+
+export function validateAndBuildOrderRow(body, catalog = DEFAULT_CATALOG_CONFIG) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, error: 'Invalid order payload.' }
+  }
+
+  if (typeof body.customerName !== 'string' || body.customerName.includes('\0')) {
+    return { ok: false, error: 'Customer name is required.' }
+  }
+  const customerName = body.customerName.trim()
+  if (customerName.length < 1 || customerName.length > 100) {
+    return { ok: false, error: 'Customer name must be between 1 and 100 characters.' }
+  }
+
+  if (typeof body.email !== 'string') {
+    return { ok: false, error: 'Valid email address is required.' }
+  }
+  const email = body.email.trim().toLowerCase()
+  if (!isValidEmail(email)) {
+    return { ok: false, error: 'Please provide a valid email address.' }
+  }
+
+  const phoneRes = validateOptionalText(body.phone, 'Phone number', 30)
+  if (!phoneRes.ok) return phoneRes
+
+  const companyRes = validateOptionalText(body.company, 'Company name', 120)
+  if (!companyRes.ok) return companyRes
+
+  const addressRes = validateOptionalText(body.address, 'Address', 250)
+  if (!addressRes.ok) return addressRes
+
+  const inHandsRes = validateOptionalText(body.inHandsDate, 'In-hands date', 30)
+  if (!inHandsRes.ok) return inHandsRes
+  if (inHandsRes.value && /[\r\n]/.test(inHandsRes.value)) {
+    return { ok: false, error: 'Invalid in-hands date.' }
+  }
+
+  const notesRes = validateOptionalText(body.notes, 'Notes', 2000)
+  if (!notesRes.ok) return notesRes
+
+  const artworkNameRes = validateOptionalText(body.artworkName, 'Artwork name', 180)
+  if (!artworkNameRes.ok) return artworkNameRes
+  const artworkName = artworkNameRes.value || 'No file uploaded'
+
+  let artworkKey = ''
+  if (body.artworkKey !== undefined && body.artworkKey !== null && body.artworkKey !== '') {
+    if (
+      typeof body.artworkKey !== 'string' ||
+      body.artworkKey.length > 250 ||
+      body.artworkKey.includes('..') ||
+      !ARTWORK_KEY_RE.test(body.artworkKey)
+    ) {
+      return { ok: false, error: 'Invalid artwork key.' }
+    }
+    artworkKey = body.artworkKey
+  }
+
+  const source =
+    typeof body.source === 'string' && ALLOWED_ORDER_SOURCES.includes(body.source.trim())
+      ? body.source.trim()
+      : 'Order Page'
+
+  const pricingRes = calculateOrderPricing({
+    catalog,
+    patchType: body.patchType,
+    shape: body.shape,
+    width: body.width,
+    height: body.height,
+    qty: body.qty,
+    coverage: body.coverage,
+    pvcStyle: body.pvcStyle,
+    leatherVariant: body.leatherVariant,
+    border: body.border,
+    backing: body.backing,
+    upgrades: body.upgrades,
+    rush: body.rush,
+  })
+
+  if (!pricingRes.ok) {
+    return { ok: false, error: pricingRes.error }
+  }
+
+  const p = pricingRes.data
+  const row = {
+    source,
+    status: 'proof-pending',
+    patch_type: p.patchType,
+    shape: p.shape,
+    width: p.width,
+    height: p.height,
+    size: p.size,
+    coverage: p.coverage,
+    border: p.border,
+    backing: p.backing,
+    upgrades: p.upgrades,
+    qty: p.qty,
+    rush: p.rush,
+    unit_price: p.unitPrice,
+    total_price: p.totalPrice,
+    customer_name: customerName,
+    email,
+    phone: phoneRes.value,
+    company: companyRes.value,
+    address: addressRes.value,
+    in_hands_date: inHandsRes.value,
+    artwork_name: artworkName,
+    notes: notesRes.value,
+    admin_notes: '',
+  }
+
+  if (artworkKey) {
+    row.artwork_key = artworkKey
+  }
+
+  return { ok: true, row, pricing: p }
 }
 
 export function mapRowToOrder(row) {
   if (!row || typeof row !== 'object') return null
-  return {
+  const order = {
     id: row.id,
     source: row.source || 'Order Page',
     createdAt: row.created_at || new Date().toISOString(),
@@ -140,4 +277,8 @@ export function mapRowToOrder(row) {
     notes: row.notes || '',
     adminNotes: row.admin_notes || '',
   }
+  if (row.artwork_key !== undefined) {
+    order.artworkKey = row.artwork_key || ''
+  }
+  return order
 }
