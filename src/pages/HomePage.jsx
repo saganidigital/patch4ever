@@ -329,7 +329,7 @@ export default function HomePage({ onOpenVideo }) {
             <div className="relative -mt-28 lg:col-span-6 lg:-my-12">
               <img
                 src={ASSETS.hatHero}
-                alt="Three caps with custom patches on the front: a teal and navy trucker with a round Helena Field School patch, a camo trucker with a Sentinel Rising Texas Hunt patch, and a khaki cap with a Dubois County Bombers patch."
+                alt="Three distinct styles of custom patched hats: a rust-terracotta 5-panel performance rope cap with a circular lighthouse compass patch, a charcoal wool-blend flat-brim snapback with a hexagonal leather mountain bear patch, and a burgundy corduroy dad cap with an oval pine tree and campfire patch."
                 className="hats-promo-photo mx-auto h-auto w-full max-w-xl"
               />
               <div className="hats-promo-stamp">

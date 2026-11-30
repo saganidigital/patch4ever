@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowLeft,
   BarChart3,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Clock,
   DollarSign,
@@ -17,6 +19,7 @@ import {
   LogOut,
   Package,
   RotateCcw,
+  Save,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -33,6 +36,7 @@ import {
   loadCatalogConfig,
   loadCatalogConfigAsync,
   loadOrdersAsync,
+  purgeLegacyOrderStorage,
   resetCatalogConfigAsync,
   saveCatalogConfigAsync,
   updateOrderAsync,
@@ -48,10 +52,17 @@ const CATEGORY_TABS = [
   { id: 'leather', label: 'Leather' },
 ]
 
+const LEGACY_KEYS_TO_PURGE = [
+  'p4e-orders-enc-v2',
+  'p4e-storage-salt-v1',
+  'p4e-storage-seed-v1',
+  'p4e-orders-v1',
+]
+
 export default function AdminPage() {
   const [authed, setAuthed] = useState(false)
   const [authLoading, setAuthLoading] = useState(true)
-  const [serverMisconfigured, setServerMisconfigured] = useState(false)
+  const [authUnavailable, setAuthUnavailable] = useState(false)
   const [adminEmail, setAdminEmail] = useState('')
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPass, setLoginPass] = useState('')
@@ -62,6 +73,12 @@ export default function AdminPage() {
 
   const [section, setSection] = useState('dashboard') // dashboard | orders | categories
   const [orders, setOrders] = useState([])
+  const [ordersTotal, setOrdersTotal] = useState(0)
+  const [ordersLimit, setOrdersLimit] = useState(50)
+  const [ordersOffset, setOrdersOffset] = useState(0)
+  const [ordersLoading, setOrdersLoading] = useState(false)
+  const [ordersError, setOrdersError] = useState('')
+  const [actionError, setActionError] = useState('')
   const [catalog, setCatalog] = useState(() => loadCatalogConfig())
 
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -70,7 +87,36 @@ export default function AdminPage() {
   const [selectedOrderId, setSelectedOrderId] = useState(null)
   const [savedBanner, setSavedBanner] = useState('')
 
+  const [notesDraft, setNotesDraft] = useState('')
+  const [notesSaveStatus, setNotesSaveStatus] = useState('idle') // idle | dirty | saving | saved | error
+  const [notesError, setNotesError] = useState('')
+  const notesTimerRef = useRef(null)
+  const bannerTimerRef = useRef(null)
+
+  const showSavedBanner = useCallback((message) => {
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current)
+    setSavedBanner(message)
+    bannerTimerRef.current = setTimeout(() => setSavedBanner(''), 2500)
+  }, [])
+
+  const handleUnauthorized = useCallback((res) => {
+    if (res?.status === 401) {
+      if (notesTimerRef.current) clearTimeout(notesTimerRef.current)
+      setAuthed(false)
+      setOrders([])
+      setOrdersTotal(0)
+      setSelectedOrderId(null)
+      setAdminEmail('')
+      setActionError('')
+      setOrdersError('')
+      setLoginError('Your session has expired. Please sign in again.')
+      return true
+    }
+    return false
+  }, [])
+
   useEffect(() => {
+    purgeLegacyOrderStorage(LEGACY_KEYS_TO_PURGE)
     try {
       sessionStorage.removeItem('p4e-admin-session-v2')
       localStorage.removeItem('p4e-admin-remember')
@@ -88,10 +134,10 @@ export default function AdminPage() {
         })
         if (cancelled) return
         if (res.status === 503) {
-          setServerMisconfigured(true)
+          setAuthUnavailable(true)
           setAuthed(false)
         } else if (res.ok) {
-          const data = await res.json()
+          const data = await res.json().catch(() => null)
           if (data?.authenticated) {
             setAuthed(true)
             setAdminEmail(data.email || '')
@@ -106,18 +152,43 @@ export default function AdminPage() {
     verifySession()
     return () => {
       cancelled = true
+      if (notesTimerRef.current) clearTimeout(notesTimerRef.current)
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current)
     }
   }, [])
 
   useEffect(() => {
     if (!authed) {
       setOrders([])
+      setOrdersTotal(0)
       return
     }
     let cancelled = false
-    loadOrdersAsync().then((loaded) => {
-      if (!cancelled) setOrders(loaded)
+    setOrdersLoading(true)
+    setOrdersError('')
+
+    loadOrdersAsync({ limit: ordersLimit, offset: ordersOffset }).then((res) => {
+      if (cancelled) return
+      setOrdersLoading(false)
+      if (handleUnauthorized(res)) return
+      if (!res.ok) {
+        setOrdersError(res.error || 'Failed to load orders.')
+        setOrders([])
+        setOrdersTotal(0)
+        return
+      }
+      setOrders(res.orders)
+      setOrdersTotal(res.total)
     })
+
+    return () => {
+      cancelled = true
+    }
+  }, [authed, ordersLimit, ordersOffset, handleUnauthorized])
+
+  useEffect(() => {
+    if (!authed) return
+    let cancelled = false
     loadCatalogConfigAsync().then((loadedCatalog) => {
       if (!cancelled && loadedCatalog) setCatalog(loadedCatalog)
     })
@@ -125,6 +196,18 @@ export default function AdminPage() {
       cancelled = true
     }
   }, [authed])
+
+  const selectedOrder = orders.find((o) => o.id === selectedOrderId) || null
+
+  useEffect(() => {
+    if (notesTimerRef.current) {
+      clearTimeout(notesTimerRef.current)
+      notesTimerRef.current = null
+    }
+    setNotesDraft(selectedOrder?.adminNotes || '')
+    setNotesSaveStatus('idle')
+    setNotesError('')
+  }, [selectedOrderId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -146,11 +229,12 @@ export default function AdminPage() {
       if (res.ok && data?.authenticated) {
         setAuthed(true)
         setAdminEmail(data.email || loginEmail.trim())
-        setServerMisconfigured(false)
+        setAuthUnavailable(false)
         setLoginPass('')
         setLoginError('')
+        setOrdersOffset(0)
       } else {
-        if (res.status === 503) setServerMisconfigured(true)
+        if (res.status === 503) setAuthUnavailable(true)
         setLoginError(data?.error || 'Sign in failed. Please check your credentials.')
       }
     } catch {
@@ -161,6 +245,7 @@ export default function AdminPage() {
   }
 
   const handleLogout = async () => {
+    if (notesTimerRef.current) clearTimeout(notesTimerRef.current)
     try {
       await fetch('/api/admin/logout', {
         method: 'POST',
@@ -171,8 +256,11 @@ export default function AdminPage() {
     }
     setAuthed(false)
     setOrders([])
+    setOrdersTotal(0)
     setSelectedOrderId(null)
     setAdminEmail('')
+    setActionError('')
+    setOrdersError('')
   }
 
   const stats = useMemo(() => {
@@ -185,7 +273,9 @@ export default function AdminPage() {
 
     const byCategory = CATEGORY_TABS.filter((c) => c.id !== 'all').map((cat) => {
       const catOrders = orders.filter((o) => o.patchType === cat.id)
-      const rev = catOrders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + o.totalPrice, 0)
+      const rev = catOrders
+        .filter((o) => o.status !== 'cancelled')
+        .reduce((s, o) => s + (Number(o.totalPrice) || 0), 0)
       return { ...cat, count: catOrders.length, revenue: rev }
     })
 
@@ -205,30 +295,102 @@ export default function AdminPage() {
     })
   }, [orders, categoryFilter, statusFilter, searchQuery])
 
-  const selectedOrder = orders.find((o) => o.id === selectedOrderId) || null
-
   const handleStatusChange = async (orderId, nextStatus) => {
-    const updated = await updateOrderAsync(orderId, { status: nextStatus })
-    setOrders(updated)
+    setActionError('')
+    const res = await updateOrderAsync(orderId, { status: nextStatus })
+    if (handleUnauthorized(res)) return
+    if (!res.ok) {
+      setActionError(res.error || 'Failed to update order status.')
+      return
+    }
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order || { ...o, status: nextStatus } : o)))
+    showSavedBanner(`Order ${orderId} status updated!`)
   }
 
-  const handleNotesChange = async (orderId, adminNotes) => {
-    const updated = await updateOrderAsync(orderId, { adminNotes })
-    setOrders(updated)
+  const persistNotes = useCallback(
+    async (orderId, nextNotes) => {
+      if (!orderId) return
+      setNotesSaveStatus('saving')
+      setNotesError('')
+      setActionError('')
+      const res = await updateOrderAsync(orderId, { adminNotes: nextNotes })
+      if (handleUnauthorized(res)) return
+      if (!res.ok) {
+        setNotesSaveStatus('error')
+        setNotesError(res.error || 'Failed to save notes.')
+        return
+      }
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order || { ...o, adminNotes: nextNotes } : o)))
+      setNotesSaveStatus('saved')
+    },
+    [handleUnauthorized],
+  )
+
+  const handleNotesDraftChange = (orderId, nextVal) => {
+    setNotesDraft(nextVal)
+    setNotesSaveStatus('dirty')
+    setNotesError('')
+    if (notesTimerRef.current) clearTimeout(notesTimerRef.current)
+    notesTimerRef.current = setTimeout(() => {
+      notesTimerRef.current = null
+      persistNotes(orderId, nextVal)
+    }, 600)
+  }
+
+  const handleSaveNotesClick = () => {
+    if (!selectedOrder) return
+    if (notesTimerRef.current) {
+      clearTimeout(notesTimerRef.current)
+      notesTimerRef.current = null
+    }
+    persistNotes(selectedOrder.id, notesDraft)
   }
 
   const handleDeleteOrder = async (orderId) => {
-    const updated = await deleteOrderAsync(orderId)
-    setOrders(updated)
+    setActionError('')
+    const res = await deleteOrderAsync(orderId)
+    if (handleUnauthorized(res)) return
+    if (!res.ok) {
+      setActionError(res.error || 'Failed to delete order.')
+      return
+    }
+    setOrders((prev) => prev.filter((o) => o.id !== orderId))
+    setOrdersTotal((prev) => Math.max(0, prev - 1))
     if (selectedOrderId === orderId) setSelectedOrderId(null)
+    showSavedBanner(`Order ${orderId} deleted.`)
   }
 
   const updateCatalogAndPersist = async (nextConfig, message = 'Order page settings saved!') => {
+    setActionError('')
+    const prevConfig = catalog
     setCatalog(nextConfig)
-    await saveCatalogConfigAsync(nextConfig)
-    setSavedBanner(message)
-    setTimeout(() => setSavedBanner(''), 2500)
+    const res = await saveCatalogConfigAsync(nextConfig)
+    if (handleUnauthorized(res)) return
+    if (!res?.ok) {
+      setCatalog(prevConfig)
+      setActionError(res?.error || 'Failed to save catalog settings.')
+      return
+    }
+    if (res.config) setCatalog(res.config)
+    showSavedBanner(message)
   }
+
+  const handleResetCatalog = async () => {
+    setActionError('')
+    const res = await resetCatalogConfigAsync()
+    if (handleUnauthorized(res)) return
+    if (!res?.ok) {
+      setActionError(res?.error || 'Failed to reset catalog settings.')
+      return
+    }
+    if (res.config) setCatalog(res.config)
+    showSavedBanner('Reset to default categories & pricing!')
+  }
+
+  const totalPages = Math.max(1, Math.ceil(ordersTotal / ordersLimit))
+  const currentPage = Math.floor(ordersOffset / ordersLimit) + 1
+  const showingFrom = ordersTotal === 0 ? 0 : ordersOffset + 1
+  const showingTo = Math.min(ordersTotal, ordersOffset + orders.length)
 
   // SESSION CHECK LOADING SCREEN
   if (authLoading) {
@@ -271,17 +433,14 @@ export default function AdminPage() {
             </p>
           </div>
 
-          {serverMisconfigured && (
-            <div className="mb-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200">
+          {authUnavailable && (
+            <div role="alert" className="mb-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-400" />
                 <div>
-                  <p className="font-bold text-amber-100 uppercase">Server Authentication Not Configured</p>
+                  <p className="font-bold text-amber-100 uppercase">Authentication Unavailable</p>
                   <p className="mt-1 leading-relaxed text-amber-200/90">
-                    Set <code className="text-white">ADMIN_EMAIL</code>, <code className="text-white">ADMIN_PASSWORD_HASH</code>, and{' '}
-                    <code className="text-white">ADMIN_SESSION_SECRET</code> in your Vercel Environment Variables (or{' '}
-                    <code className="text-white">.env.local</code> for local dev). Run{' '}
-                    <code className="text-white">node scripts/hash-password.mjs</code> to generate credentials.
+                    Sign-in is temporarily unavailable. Please contact the site administrator.
                   </p>
                 </div>
               </div>
@@ -348,12 +507,12 @@ export default function AdminPage() {
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="size-4 rounded border-white/20 bg-neutral-950 text-accent focus:ring-accent"
                 />
-                <span>Keep session active for 7 days</span>
+                <span>Keep session active for 24 hours</span>
               </label>
             </div>
 
             {loginError && (
-              <div className="rounded-xl border border-red-500/30 bg-red-500/15 p-3 text-xs font-semibold text-red-200">
+              <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/15 p-3 text-xs font-semibold text-red-200">
                 {loginError}
               </div>
             )}
@@ -406,7 +565,7 @@ export default function AdminPage() {
         <nav className="flex flex-row gap-1 overflow-x-auto p-3 lg:flex-1 lg:flex-col">
           {[
             { id: 'dashboard', label: 'Overview', icon: BarChart3 },
-            { id: 'orders', label: `Orders (${orders.length})`, icon: ClipboardList },
+            { id: 'orders', label: `Orders (${ordersTotal})`, icon: ClipboardList },
             { id: 'categories', label: 'Order Categories', icon: SlidersHorizontal },
           ].map((item) => {
             const Icon = item.icon
@@ -495,13 +654,33 @@ export default function AdminPage() {
         </header>
 
         <div className="p-6">
+          {(ordersError || actionError) && (
+            <div role="alert" className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="size-4 shrink-0" />
+                <span>{actionError || ordersError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActionError('')
+                  setOrdersError('')
+                }}
+                className="rounded p-1 hover:bg-red-200/40"
+                aria-label="Dismiss error"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          )}
+
           {/* SECTION 1: OVERVIEW DASHBOARD */}
           {section === 'dashboard' && (
             <div className="space-y-6">
               {/* KPI Cards */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {[
-                  { label: 'Total Revenue', value: `$${stats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, sub: `${stats.totalPatches.toLocaleString()} total patches`, icon: DollarSign, tone: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-500/15' },
+                  { label: 'Page Revenue', value: `$${stats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, sub: `${stats.totalPatches.toLocaleString()} patches on current page`, icon: DollarSign, tone: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-500/15' },
                   { label: 'Proofs Pending', value: stats.pendingProofs, sub: 'Awaiting artist proof', icon: Clock, tone: 'text-amber-600 bg-amber-50 dark:bg-amber-500/15' },
                   { label: 'In Production', value: stats.inProduction, sub: 'Active stitching / molding', icon: Package, tone: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-500/15' },
                   { label: 'Active Rush Orders', value: stats.rushOrders, sub: '5–10 day SLA priority', icon: Zap, tone: 'text-accent-600 bg-accent/10' },
@@ -575,36 +754,42 @@ export default function AdminPage() {
                     </button>
                   </div>
                   <div className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-700">
-                    {orders.slice(0, 5).map((o) => {
-                      const st = ORDER_STATUSES.find((s) => s.id === o.status) || ORDER_STATUSES[0]
-                      return (
-                        <button
-                          key={o.id}
-                          type="button"
-                          onClick={() => {
-                            setSection('orders')
-                            setSelectedOrderId(o.id)
-                          }}
-                          className="flex w-full cursor-pointer items-center justify-between gap-4 py-3 text-left transition hover:bg-neutral-50 dark:hover:bg-white/5"
-                        >
-                          <div>
-                            <p className="font-heading text-base font-bold text-primary-800 dark:text-white">
-                              {o.id} · {o.customerName}{' '}
-                              {o.rush && <span className="ml-1 rounded bg-accent px-1.5 py-0.5 text-[10px] text-white">RUSH</span>}
-                            </p>
-                            <p className="text-xs text-neutral-500">
-                              {o.qty} × {o.patchType.toUpperCase()} ({o.width}&quot;×{o.height}&quot;) · {o.backing}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${st.badge}`}>
-                              {st.label}
-                            </span>
-                            <p className="mt-0.5 font-heading text-sm font-black">${o.totalPrice.toFixed(2)}</p>
-                          </div>
-                        </button>
-                      )
-                    })}
+                    {orders.length === 0 ? (
+                      <p className="py-6 text-center text-sm text-neutral-500">
+                        {ordersLoading ? 'Loading orders...' : 'No orders found.'}
+                      </p>
+                    ) : (
+                      orders.slice(0, 5).map((o) => {
+                        const st = ORDER_STATUSES.find((s) => s.id === o.status) || ORDER_STATUSES[0]
+                        return (
+                          <button
+                            key={o.id}
+                            type="button"
+                            onClick={() => {
+                              setSection('orders')
+                              setSelectedOrderId(o.id)
+                            }}
+                            className="flex w-full cursor-pointer items-center justify-between gap-4 py-3 text-left transition hover:bg-neutral-50 dark:hover:bg-white/5"
+                          >
+                            <div>
+                              <p className="font-heading text-base font-bold text-primary-800 dark:text-white">
+                                {o.id} · {o.customerName}{' '}
+                                {o.rush && <span className="ml-1 rounded bg-accent px-1.5 py-0.5 text-[10px] text-white">RUSH</span>}
+                              </p>
+                              <p className="text-xs text-neutral-500">
+                                {o.qty} × {String(o.patchType || '').toUpperCase()} ({o.width}&quot;×{o.height}&quot;) · {o.backing}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${st.badge}`}>
+                                {st.label}
+                              </span>
+                              <p className="mt-0.5 font-heading text-sm font-black">${Number(o.totalPrice || 0).toFixed(2)}</p>
+                            </div>
+                          </button>
+                        )
+                      })
+                    )}
                   </div>
                 </div>
               </div>
@@ -677,7 +862,13 @@ export default function AdminPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
-                    {filteredOrders.length === 0 ? (
+                    {ordersLoading ? (
+                      <tr>
+                        <td colSpan={7} className="px-4 py-10 text-center text-neutral-500">
+                          Loading orders...
+                        </td>
+                      </tr>
+                    ) : filteredOrders.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-4 py-10 text-center text-neutral-500">
                           No orders match the current category or search filter.
@@ -715,7 +906,7 @@ export default function AdminPage() {
                             </td>
                             <td className="px-4 py-3 text-right font-heading font-bold tabular-nums">{o.qty}</td>
                             <td className="px-4 py-3 text-right font-heading text-base font-black tabular-nums">
-                              ${o.totalPrice.toFixed(2)}
+                              ${Number(o.totalPrice || 0).toFixed(2)}
                             </td>
                             <td className="px-4 py-3">
                               <select
@@ -756,6 +947,48 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
+
+              {/* Pagination Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-xs shadow-xs dark:border-neutral-800 dark:bg-neutral-800">
+                <span className="font-semibold text-neutral-600 dark:text-neutral-300">
+                  Showing {showingFrom}–{showingTo} of {ordersTotal} orders (Page {currentPage} of {totalPages})
+                </span>
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-neutral-500">
+                    <span>Per page:</span>
+                    <select
+                      value={ordersLimit}
+                      onChange={(e) => {
+                        setOrdersLimit(Number(e.target.value) || 50)
+                        setOrdersOffset(0)
+                      }}
+                      className="rounded-lg border border-neutral-300 bg-white px-2 py-1 font-bold text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                    >
+                      {[25, 50, 100, 200].map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={ordersOffset === 0 || ordersLoading}
+                    onClick={() => setOrdersOffset((prev) => Math.max(0, prev - ordersLimit))}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-neutral-300 px-3 py-1.5 font-bold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-200"
+                  >
+                    <ChevronLeft className="size-3.5" /> Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={ordersOffset + ordersLimit >= ordersTotal || ordersLoading}
+                    onClick={() => setOrdersOffset((prev) => prev + ordersLimit)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-neutral-300 px-3 py-1.5 font-bold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-200"
+                  >
+                    Next <ChevronRight className="size-3.5" />
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -768,12 +1001,7 @@ export default function AdminPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={async () => {
-                    const fresh = await resetCatalogConfigAsync()
-                    setCatalog(fresh)
-                    setSavedBanner('Reset to default categories & pricing!')
-                    setTimeout(() => setSavedBanner(''), 2500)
-                  }}
+                  onClick={handleResetCatalog}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                 >
                   <RotateCcw className="size-3.5" /> Reset Defaults
@@ -1006,8 +1234,8 @@ export default function AdminPage() {
                   <div className="flex justify-between"><dt className="text-neutral-500">Border</dt><dd className="font-bold">{selectedOrder.border}</dd></div>
                   <div className="flex justify-between"><dt className="text-neutral-500">Backing</dt><dd className="font-bold">{selectedOrder.backing}</dd></div>
                   <div className="flex justify-between"><dt className="text-neutral-500">Upgrades</dt><dd className="font-bold">{selectedOrder.upgrades?.length ? selectedOrder.upgrades.join(', ') : 'None'}</dd></div>
-                  <div className="flex justify-between"><dt className="text-neutral-500">Quantity</dt><dd className="font-bold">{selectedOrder.qty} (${selectedOrder.unitPrice.toFixed(2)}/ea)</dd></div>
-                  <div className="flex justify-between border-t border-neutral-200 pt-2 dark:border-neutral-700"><dt className="font-bold">Total</dt><dd className="font-heading text-lg font-black text-primary-800 dark:text-white">${selectedOrder.totalPrice.toFixed(2)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-neutral-500">Quantity</dt><dd className="font-bold">{selectedOrder.qty} (${Number(selectedOrder.unitPrice || 0).toFixed(2)}/ea)</dd></div>
+                  <div className="flex justify-between border-t border-neutral-200 pt-2 dark:border-neutral-700"><dt className="font-bold">Total</dt><dd className="font-heading text-lg font-black text-primary-800 dark:text-white">${Number(selectedOrder.totalPrice || 0).toFixed(2)}</dd></div>
                 </dl>
               </div>
 
@@ -1026,16 +1254,46 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold tracking-wider text-neutral-500 uppercase">
-                  Internal Artist / Production Notes
-                </label>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label htmlFor="admin-notes-input" className="block text-xs font-bold tracking-wider text-neutral-500 uppercase">
+                    Internal Artist / Production Notes
+                  </label>
+                  <span className="text-[11px] font-semibold text-neutral-500">
+                    {notesSaveStatus === 'saving'
+                      ? 'Saving...'
+                      : notesSaveStatus === 'saved'
+                        ? 'Saved'
+                        : notesSaveStatus === 'dirty'
+                          ? 'Unsaved changes'
+                          : notesSaveStatus === 'error'
+                            ? 'Save failed'
+                            : ''}
+                  </span>
+                </div>
                 <textarea
+                  id="admin-notes-input"
                   rows={3}
-                  value={selectedOrder.adminNotes || ''}
-                  onChange={(e) => handleNotesChange(selectedOrder.id, e.target.value)}
+                  value={notesDraft}
+                  onChange={(e) => handleNotesDraftChange(selectedOrder.id, e.target.value)}
                   placeholder="Add proof tracking, thread notes, or shipping tracking number..."
                   className="w-full rounded-xl border border-neutral-300 bg-white p-3 text-sm dark:border-neutral-700 dark:bg-neutral-800"
                 />
+                {notesError && (
+                  <p role="alert" className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300">
+                    {notesError}
+                  </p>
+                )}
+                <div className="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    disabled={notesSaveStatus === 'saving'}
+                    onClick={handleSaveNotesClick}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary-700 px-4 py-2 text-xs font-bold text-white hover:bg-primary-800 disabled:opacity-50"
+                  >
+                    <Save className="size-3.5" />
+                    {notesSaveStatus === 'saving' ? 'Saving...' : 'Save Notes'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   Circle,
@@ -15,13 +16,22 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { lookupUnitPrice } from '../data/pricingData'
+import {
+  LEATHER_VARIANTS,
+  PATCH_PRICING_META,
+  canonicalizeCoverage,
+  canonicalizeLeatherVariant,
+  canonicalizePvcStyle,
+  lookupUnitPrice,
+} from '../data/pricingData'
 import { CONTACT, PATCH_TYPES } from '../data/siteData'
 import {
   createOrderAsync,
+  isValidEmail,
   loadCatalogConfig,
   loadCatalogConfigAsync,
-  validateArtworkFile,
+  requestArtworkUploadAsync,
+  validateArtworkFileContent,
 } from '../data/orderStore'
 
 const SHAPES = [
@@ -35,9 +45,17 @@ const SHAPES = [
 const DIMENSIONS = ['1.00', '1.50', '2.00', '2.50', '3.00', '3.50', '4.00', '4.50', '5.00', '5.50', '6.00', '6.50', '7.00']
 const QUICK_SIZES = ['2.00', '2.50', '3.00', '3.50', '4.00']
 const QTY_TIERS = [10, 20, 50, 100, 200, 300, 500, 1000, 2000]
+const RASTER_PREVIEW_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
 
-export default function OrderPage({ onAddToCart }) {
+export default function OrderPage({ onAddToCart, onClearCart }) {
   const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const initialCartItems = Array.isArray(location.state?.cartItems) ? location.state.cartItems : []
+  const primaryCartPatch = initialCartItems.find((item) => item?.patchType) || null
+  const extraCartItems = primaryCartPatch
+    ? initialCartItems.filter((item) => item !== primaryCartPatch)
+    : initialCartItems
+
   const [catalog, setCatalog] = useState(() => loadCatalogConfig())
 
   useEffect(() => {
@@ -50,40 +68,123 @@ export default function OrderPage({ onAddToCart }) {
     }
   }, [])
 
-  const enabledTypes = useMemo(() => {
-    const enabledIds = new Set(catalog.patchTypes.filter((t) => t.enabled).map((t) => t.id))
-    return PATCH_TYPES.filter((t) => enabledIds.has(t.id))
-  }, [catalog])
+  const safePatchTypes = useMemo(
+    () => (Array.isArray(catalog?.patchTypes) ? catalog.patchTypes : []),
+    [catalog],
+  )
+  const safeBorders = useMemo(
+    () => (Array.isArray(catalog?.borders) ? catalog.borders : []),
+    [catalog],
+  )
+  const safeBackings = useMemo(
+    () => (Array.isArray(catalog?.backings) ? catalog.backings : []),
+    [catalog],
+  )
+  const safeUpgrades = useMemo(
+    () => (Array.isArray(catalog?.upgrades) ? catalog.upgrades : []),
+    [catalog],
+  )
 
-  const initialPatch = searchParams.get('patch') || 'embroidered'
-  const initialQty = Number(searchParams.get('qty')) || 100
+  const enabledCatalogTypes = useMemo(() => safePatchTypes.filter((t) => t?.enabled === true), [safePatchTypes])
+  const enabledBorders = useMemo(() => safeBorders.filter((b) => b?.enabled === true), [safeBorders])
+  const enabledBackings = useMemo(() => safeBackings.filter((b) => b?.enabled === true), [safeBackings])
+  const enabledUpgrades = useMemo(() => safeUpgrades.filter((u) => u?.enabled === true), [safeUpgrades])
+
+  const enabledTypes = useMemo(() => {
+    const enabledIds = new Set(enabledCatalogTypes.map((t) => t.id))
+    return PATCH_TYPES.filter((t) => enabledIds.has(t.id))
+  }, [enabledCatalogTypes])
+
+  const initialPatch = primaryCartPatch?.patchType || searchParams.get('patch') || 'embroidered'
+  const initialQty = Number(primaryCartPatch?.qty || searchParams.get('qty')) || 100
 
   const [patchType, setPatchType] = useState(
-    enabledTypes.some((t) => t.id === initialPatch) ? initialPatch : enabledTypes[0]?.id || 'embroidered',
+    enabledCatalogTypes.some((t) => t.id === initialPatch)
+      ? initialPatch
+      : enabledCatalogTypes[0]?.id || '',
   )
-  const [shape, setShape] = useState('Rectangle')
-  const [width, setWidth] = useState('3.00')
-  const [height, setHeight] = useState('3.00')
-  const [coverage, setCoverage] = useState('moderate')
-  const [pvcStyle, setPvcStyle] = useState('2D')
-  const [leatherStyle, setLeatherStyle] = useState('Faux Leather · Laser Engraved')
-  const [borderId, setBorderId] = useState(catalog.borders.find((b) => b.enabled)?.id || 'merrowed')
-  const [backingId, setBackingId] = useState('iron-on')
-  const [selectedUpgrades, setSelectedUpgrades] = useState([])
+  const [shape, setShape] = useState(
+    SHAPES.some((s) => s.id === primaryCartPatch?.shape) ? primaryCartPatch.shape : 'Rectangle',
+  )
+  const [width, setWidth] = useState(
+    DIMENSIONS.includes(primaryCartPatch?.width) ? primaryCartPatch.width : '3.00',
+  )
+  const [height, setHeight] = useState(
+    DIMENSIONS.includes(primaryCartPatch?.height) ? primaryCartPatch.height : '3.00',
+  )
+  const [coverage, setCoverage] = useState(
+    canonicalizeCoverage(primaryCartPatch?.coverage) || 'moderate',
+  )
+  const [pvcStyle, setPvcStyle] = useState(
+    canonicalizePvcStyle(primaryCartPatch?.pvcStyle || primaryCartPatch?.coverage) || '2D',
+  )
+  const [leatherVariant, setLeatherVariant] = useState(
+    canonicalizeLeatherVariant(primaryCartPatch?.leatherVariant || primaryCartPatch?.coverage) || 'faux-engraved',
+  )
+  const [borderId, setBorderId] = useState(
+    enabledBorders.find((b) => b.id === primaryCartPatch?.borderId)?.id || enabledBorders[0]?.id || '',
+  )
+  const [backingId, setBackingId] = useState(
+    enabledBackings.find((b) => b.id === (primaryCartPatch?.backingId || 'iron-on'))?.id ||
+      enabledBackings[0]?.id ||
+      '',
+  )
+  const [selectedUpgrades, setSelectedUpgrades] = useState(
+    Array.isArray(primaryCartPatch?.upgradeIds)
+      ? primaryCartPatch.upgradeIds.filter((id) => enabledUpgrades.some((u) => u.id === id))
+      : [],
+  )
   const [qty, setQty] = useState(initialQty)
-  const [rush, setRush] = useState(false)
+  const [rush, setRush] = useState(Boolean(primaryCartPatch?.rush))
 
   // Artwork & customer details
   const [artworkFile, setArtworkFile] = useState(null)
   const [artworkError, setArtworkError] = useState('')
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(() => {
+    if (extraCartItems.length === 0) return ''
+    const summary = extraCartItems
+      .map((item) => `${item.qty}x ${item.title} (${item.specs || 'Custom'}) - $${Number(item.totalPrice || 0).toFixed(2)}`)
+      .join('\n')
+    return `Additional cart items:\n${summary}`
+  })
   const [customerName, setCustomerName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [company, setCompany] = useState('')
   const [address, setAddress] = useState('')
   const [inHandsDate, setInHandsDate] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const [placedOrder, setPlacedOrder] = useState(null)
+
+  useEffect(() => {
+    const activeTypes = (Array.isArray(catalog?.patchTypes) ? catalog.patchTypes : []).filter((t) => t?.enabled === true)
+    const activeBorders = (Array.isArray(catalog?.borders) ? catalog.borders : []).filter((b) => b?.enabled === true)
+    const activeBackings = (Array.isArray(catalog?.backings) ? catalog.backings : []).filter((b) => b?.enabled === true)
+    const activeUpgrades = (Array.isArray(catalog?.upgrades) ? catalog.upgrades : []).filter((u) => u?.enabled === true)
+
+    const activeType = activeTypes.find((t) => t.id === patchType) || activeTypes[0] || null
+    if (activeType && activeType.id !== patchType) {
+      setPatchType(activeType.id)
+    }
+    const minForType = activeType?.minQty || PATCH_PRICING_META[activeType?.id]?.defaultMinQty || 10
+    setQty((prev) => (prev < minForType ? minForType : prev))
+    if (!activeType?.rushAvailable) {
+      setRush(false)
+    }
+
+    if (activeBorders.length > 0 && !activeBorders.some((b) => b.id === borderId)) {
+      setBorderId(activeBorders[0].id)
+    }
+    if (activeBackings.length > 0 && !activeBackings.some((b) => b.id === backingId)) {
+      setBackingId(activeBackings[0].id)
+    }
+    const enabledUpgradeIds = new Set(activeUpgrades.map((u) => u.id))
+    setSelectedUpgrades((prev) => {
+      const next = prev.filter((id) => enabledUpgradeIds.has(id))
+      return next.length === prev.length ? prev : next
+    })
+  }, [catalog, patchType, borderId, backingId])
 
   useEffect(() => {
     const url = artworkFile?.previewUrl
@@ -92,51 +193,65 @@ export default function OrderPage({ onAddToCart }) {
     }
   }, [artworkFile])
 
-  const typeConfig = catalog.patchTypes.find((t) => t.id === patchType) || catalog.patchTypes[0]
-  const activeBorder = catalog.borders.find((b) => b.id === borderId) || catalog.borders[0]
-  const activeBacking = catalog.backings.find((b) => b.id === backingId) || catalog.backings[0]
-  const enabledBorders = catalog.borders.filter((b) => b.enabled)
-  const enabledBackings = catalog.backings.filter((b) => b.enabled)
-  const enabledUpgrades = catalog.upgrades.filter((u) => u.enabled)
+  const typeConfig = enabledCatalogTypes.find((t) => t.id === patchType) || enabledCatalogTypes[0] || null
+  const effectivePatchType = typeConfig?.id || ''
+  const activeBorder = enabledBorders.find((b) => b.id === borderId) || enabledBorders[0] || null
+  const activeBacking = enabledBackings.find((b) => b.id === backingId) || enabledBackings[0] || null
 
+  const minQty = typeConfig?.minQty || PATCH_PRICING_META[effectivePatchType]?.defaultMinQty || 10
   const avgSize = useMemo(() => Number(((Number(width) + Number(height)) / 2).toFixed(2)), [width, height])
-
-  const effectiveQty = Math.max(typeConfig?.minQty || 10, qty)
+  const effectiveQty = Math.max(minQty, qty)
+  const qtyTierOptions = useMemo(() => {
+    const tiers = PATCH_PRICING_META[effectivePatchType]?.qtyTiers || QTY_TIERS
+    return tiers.filter((t) => t >= minQty)
+  }, [effectivePatchType, minQty])
 
   const pricing = useMemo(() => {
     const baseUnit = lookupUnitPrice({
-      patchType,
-      coverage: patchType === 'embroidered' ? coverage : 'minimum',
+      patchType: effectivePatchType || 'embroidered',
+      coverage: effectivePatchType === 'embroidered' ? coverage : undefined,
+      pvcStyle: effectivePatchType === 'pvc' ? pvcStyle : undefined,
+      leatherVariant: effectivePatchType === 'leather' ? leatherVariant : undefined,
       sizeInches: avgSize,
       qty: effectiveQty,
     })
-    const pvcMultiplier = patchType === 'pvc' && pvcStyle === '3D' ? 1.18 : 1
-    const leatherMultiplier = patchType === 'leather' && leatherStyle.startsWith('Genuine') ? 1.28 : 1
-    const adjustedBase = Number((baseUnit * pvcMultiplier * leatherMultiplier).toFixed(2))
 
     const borderExtra = activeBorder?.pricePerPatch || 0
     const backingExtra = activeBacking?.pricePerPatch || 0
     const upgradesExtra = selectedUpgrades.reduce((sum, id) => {
-      const upg = catalog.upgrades.find((u) => u.id === id)
+      const upg = enabledUpgrades.find((u) => u.id === id)
       return sum + (upg ? upg.pricePerPatch : 0)
     }, 0)
     const rushExtra = rush && typeConfig?.rushAvailable ? typeConfig.rushFeePerPatch || 0.45 : 0
 
-    const unitPrice = Number((adjustedBase + borderExtra + backingExtra + upgradesExtra + rushExtra).toFixed(2))
+    const unitPrice = Number((baseUnit + borderExtra + backingExtra + upgradesExtra + rushExtra).toFixed(2))
     const totalPrice = Number((unitPrice * effectiveQty).toFixed(2))
-    return { adjustedBase, borderExtra, backingExtra, upgradesExtra, rushExtra, unitPrice, totalPrice }
-  }, [patchType, coverage, pvcStyle, leatherStyle, avgSize, effectiveQty, activeBorder, activeBacking, selectedUpgrades, rush, typeConfig, catalog])
+    return { adjustedBase: baseUnit, borderExtra, backingExtra, upgradesExtra, rushExtra, unitPrice, totalPrice }
+  }, [
+    effectivePatchType,
+    coverage,
+    pvcStyle,
+    leatherVariant,
+    avgSize,
+    effectiveQty,
+    activeBorder,
+    activeBacking,
+    selectedUpgrades,
+    enabledUpgrades,
+    rush,
+    typeConfig,
+  ])
 
   const finishLabel =
-    patchType === 'embroidered'
+    effectivePatchType === 'embroidered'
       ? `${coverage === 'minimum' ? '50% Minimum' : coverage === 'moderate' ? '75% Moderate' : '100% Full'} Embroidery`
-      : patchType === 'pvc'
+      : effectivePatchType === 'pvc'
         ? `${pvcStyle} Molded PVC`
-        : patchType === 'leather'
-          ? leatherStyle
-          : patchType === 'woven'
+        : effectivePatchType === 'leather'
+          ? LEATHER_VARIANTS[leatherVariant]?.label || LEATHER_VARIANTS['faux-engraved'].label
+          : effectivePatchType === 'woven'
             ? 'Standard Fine Weave'
-            : patchType === 'printed'
+            : effectivePatchType === 'printed'
               ? 'Full-Color Dye Sublimation'
               : 'Standard Name Twill'
 
@@ -144,29 +259,60 @@ export default function OrderPage({ onAddToCart }) {
     setSelectedUpgrades((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0]
+  const handleFileChange = async (e) => {
+    const inputEl = e.target
+    const file = inputEl.files?.[0]
     if (!file) return
     setArtworkError('')
-    const check = validateArtworkFile(file)
+    const check = await validateArtworkFileContent(file)
     if (!check.valid) {
       setArtworkError(check.error)
-      e.target.value = ''
+      inputEl.value = ''
       return
     }
-    const previewUrl =
-      file.type.startsWith('image/') && file.type !== 'image/svg+xml'
-        ? URL.createObjectURL(file)
-        : null
-    setArtworkFile({ name: file.name, sizeKb: Math.max(1, Math.round(file.size / 1024)), previewUrl })
+    const previewUrl = RASTER_PREVIEW_MIMES.has(check.mime) ? URL.createObjectURL(file) : null
+    setArtworkFile({
+      name: file.name,
+      sizeKb: Math.max(1, Math.round(file.size / 1024)),
+      previewUrl,
+      rawFile: file,
+    })
   }
 
   const handleAddOrderToCart = () => {
+    if (typeof onAddToCart !== 'function' || !typeConfig) return
+    const finishKey =
+      effectivePatchType === 'embroidered'
+        ? coverage
+        : effectivePatchType === 'pvc'
+          ? pvcStyle
+          : effectivePatchType === 'leather'
+            ? leatherVariant
+            : 'standard'
+    const sortedUpgrades = [...selectedUpgrades].sort().join(',') || 'none'
+    const extrasPerPatch = Number((pricing.borderExtra + pricing.backingExtra + pricing.upgradesExtra).toFixed(2))
+    const rushActive = Boolean(rush && typeConfig?.rushAvailable)
+
     onAddToCart({
-      id: `order-${patchType}-${shape}-${width}x${height}-${backingId}-${effectiveQty}-${rush ? 'rush' : 'std'}`,
-      title: `${typeConfig.name} Custom Patches`,
-      specs: `${width}"×${height}" ${shape} · ${finishLabel} · ${activeBacking.name}${rush ? ' · RUSH' : ''}`,
+      id: `order-${effectivePatchType}-${shape}-${width}x${height}-${finishKey}-${activeBorder?.id || 'border'}-${activeBacking?.id || 'backing'}-${sortedUpgrades}-${rushActive ? 'rush' : 'std'}`,
+      title: `${typeConfig?.name || 'Custom'} Custom Patches`,
+      specs: `${width}"×${height}" ${shape} · ${finishLabel} · ${activeBacking?.name || 'Standard Backing'}${rushActive ? ' · RUSH' : ''}`,
+      patchType: effectivePatchType,
+      shape,
+      width,
+      height,
+      sizeInches: avgSize,
+      coverage: effectivePatchType === 'embroidered' ? coverage : finishLabel,
+      pvcStyle: effectivePatchType === 'pvc' ? pvcStyle : undefined,
+      leatherVariant: effectivePatchType === 'leather' ? leatherVariant : undefined,
+      borderId: activeBorder?.id,
+      backingId: activeBacking?.id,
+      upgradeIds: [...selectedUpgrades],
+      extrasPerPatch,
+      minQty,
       qty: effectiveQty,
+      rush: rushActive,
+      rushFeePerPatch: typeConfig?.rushFeePerPatch || 0.45,
       unitPrice: pricing.unitPrice,
       totalPrice: pricing.totalPrice,
     })
@@ -174,39 +320,83 @@ export default function OrderPage({ onAddToCart }) {
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault()
-    if (!customerName.trim() || !email.trim()) return
+    setSubmitError('')
+
+    if (!customerName.trim()) {
+      setSubmitError('Please enter your full name.')
+      return
+    }
+    const cleanEmail = email.trim()
+    if (!isValidEmail(cleanEmail)) {
+      setSubmitError('Please enter a valid email address.')
+      return
+    }
+    if (!typeConfig?.enabled || !activeBorder?.enabled || !activeBacking?.enabled) {
+      setSubmitError('Selected patch options are currently unavailable. Please review your selections.')
+      return
+    }
 
     const upgradeNames = selectedUpgrades
-      .map((id) => catalog.upgrades.find((u) => u.id === id)?.name)
+      .map((id) => enabledUpgrades.find((u) => u.id === id)?.name)
       .filter(Boolean)
 
-    const saved = await createOrderAsync({
-      source: 'Order Page',
-      patchType,
-      shape,
-      width,
-      height,
-      size: avgSize,
-      coverage: finishLabel,
-      border: activeBorder.name,
-      backing: activeBacking.name,
-      upgrades: upgradeNames,
-      qty: effectiveQty,
-      rush: Boolean(rush && typeConfig?.rushAvailable),
-      unitPrice: pricing.unitPrice,
-      totalPrice: pricing.totalPrice,
-      customerName: customerName.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      company: company.trim(),
-      address: address.trim(),
-      inHandsDate,
-      artworkName: artworkFile?.name || 'No file uploaded yet',
-      notes: notes.trim(),
-    })
+    setSubmitting(true)
+    try {
+      let artworkKey = ''
+      if (artworkFile?.rawFile) {
+        const uploadRes = await requestArtworkUploadAsync(artworkFile.rawFile)
+        if (!uploadRes.ok && !uploadRes.skipped) {
+          setSubmitError(uploadRes.error || 'Artwork upload failed. Please try again.')
+          return
+        }
+        if (uploadRes.ok && uploadRes.artworkKey) {
+          artworkKey = uploadRes.artworkKey
+        }
+      }
 
-    setPlacedOrder(saved)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+      const res = await createOrderAsync({
+        source: 'Order Page',
+        patchType: effectivePatchType,
+        shape,
+        width,
+        height,
+        size: avgSize,
+        coverage: effectivePatchType === 'embroidered' ? coverage : finishLabel,
+        pvcStyle: effectivePatchType === 'pvc' ? pvcStyle : undefined,
+        leatherVariant: effectivePatchType === 'leather' ? leatherVariant : undefined,
+        border: activeBorder?.name || borderId,
+        backing: activeBacking?.name || backingId,
+        upgrades: upgradeNames,
+        qty: effectiveQty,
+        rush: Boolean(rush && typeConfig?.rushAvailable),
+        unitPrice: pricing.unitPrice,
+        totalPrice: pricing.totalPrice,
+        customerName: customerName.trim(),
+        email: cleanEmail,
+        phone: phone.trim(),
+        company: company.trim(),
+        address: address.trim(),
+        inHandsDate,
+        artworkName: artworkFile?.name || 'No file uploaded yet',
+        ...(artworkKey ? { artworkKey } : {}),
+        notes: notes.trim(),
+      })
+
+      if (!res?.ok || !res.order) {
+        setSubmitError(res?.error || 'Unable to submit your order. Please try again.')
+        return
+      }
+
+      setPlacedOrder(res.order)
+      if (initialCartItems.length > 0) {
+        onClearCart?.()
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (err) {
+      setSubmitError(err?.message || 'Unable to submit your order. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -238,6 +428,12 @@ export default function OrderPage({ onAddToCart }) {
         </div>
       </div>
 
+      {initialCartItems.length > 0 && !placedOrder && (
+        <div className="mb-6 rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 dark:border-primary-800 dark:bg-primary-950/60 dark:text-primary-100">
+          <strong>Loaded from your cart:</strong> {initialCartItems.length} item{initialCartItems.length > 1 ? 's' : ''} prefilled below.
+        </div>
+      )}
+
       {placedOrder ? (
         <div className="stitched-card rounded-3xl bg-white p-8 text-center shadow-xl sm:p-12 dark:bg-neutral-800">
           <CheckCircle2 className="mx-auto size-16 text-primary-600 dark:text-primary-400" />
@@ -252,7 +448,7 @@ export default function OrderPage({ onAddToCart }) {
             <strong>
               {placedOrder.qty} × {placedOrder.width}&quot;×{placedOrder.height}&quot; {placedOrder.patchType} patches
             </strong>{' '}
-            (${placedOrder.totalPrice.toFixed(2)}) has been logged in our production queue. We&apos;ll send your digital proof to{' '}
+            (${Number(placedOrder.totalPrice || 0).toFixed(2)}) has been logged in our production queue. We&apos;ll send your digital proof to{' '}
             <strong>{placedOrder.email}</strong> within 1–2 business days.
           </p>
 
@@ -276,20 +472,21 @@ export default function OrderPage({ onAddToCart }) {
                 <h2 className="font-heading text-2xl font-bold text-primary-800 uppercase dark:text-white">
                   1. Choose Patch Type
                 </h2>
-                <span className="text-xs font-semibold text-neutral-500">Min {typeConfig?.minQty || 10} patches</span>
+                <span className="text-xs font-semibold text-neutral-500">Min {minQty} patches</span>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {enabledTypes.map((type) => {
-                  const selected = patchType === type.id
+                  const selected = effectivePatchType === type.id
                   return (
                     <button
                       key={type.id}
                       type="button"
                       onClick={() => {
                         setPatchType(type.id)
-                        const cfg = catalog.patchTypes.find((c) => c.id === type.id)
-                        if (cfg && qty < cfg.minQty) setQty(cfg.minQty)
+                        const cfg = enabledCatalogTypes.find((c) => c.id === type.id)
+                        const nextMin = cfg?.minQty || PATCH_PRICING_META[type.id]?.defaultMinQty || 10
+                        if (qty < nextMin) setQty(nextMin)
                         if (!cfg?.rushAvailable) setRush(false)
                       }}
                       className={`relative cursor-pointer rounded-2xl border-2 p-3 text-center transition ${
@@ -406,7 +603,7 @@ export default function OrderPage({ onAddToCart }) {
 
             {/* Step 3: Coverage / Finish & Border */}
             <section className="stitched-card rounded-3xl bg-white p-6 shadow-sm sm:p-8 dark:bg-neutral-800">
-              {patchType === 'embroidered' && (
+              {effectivePatchType === 'embroidered' && (
                 <div className="mb-7">
                   <h2 className="font-heading text-2xl font-bold text-primary-800 uppercase dark:text-white">
                     3. Embroidery Coverage
@@ -437,7 +634,7 @@ export default function OrderPage({ onAddToCart }) {
                 </div>
               )}
 
-              {patchType === 'pvc' && (
+              {effectivePatchType === 'pvc' && (
                 <div className="mb-7">
                   <h2 className="font-heading text-2xl font-bold text-primary-800 uppercase dark:text-white">
                     3. PVC Mold Dimension
@@ -464,29 +661,24 @@ export default function OrderPage({ onAddToCart }) {
                 </div>
               )}
 
-              {patchType === 'leather' && (
+              {effectivePatchType === 'leather' && (
                 <div className="mb-7">
                   <h2 className="font-heading text-2xl font-bold text-primary-800 uppercase dark:text-white">
                     3. Leather Material &amp; Imprint
                   </h2>
                   <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {[
-                      'Faux Leather · Laser Engraved',
-                      'Faux Leather · UV Printed',
-                      'Genuine Leather · Laser Engraved',
-                      'Genuine Leather · Debossed',
-                    ].map((opt) => (
+                    {Object.entries(LEATHER_VARIANTS).map(([key, variant]) => (
                       <button
-                        key={opt}
+                        key={key}
                         type="button"
-                        onClick={() => setLeatherStyle(opt)}
+                        onClick={() => setLeatherVariant(key)}
                         className={`cursor-pointer rounded-xl border-2 px-4 py-3 text-left font-heading text-sm font-bold transition ${
-                          leatherStyle === opt
+                          leatherVariant === key
                             ? 'border-primary-600 bg-primary-50 text-primary-800 dark:bg-primary-900/60 dark:text-white'
                             : 'border-neutral-200 text-neutral-700 dark:border-neutral-700 dark:text-neutral-200'
                         }`}
                       >
-                        {opt}
+                        {variant.label}
                       </button>
                     ))}
                   </div>
@@ -503,7 +695,7 @@ export default function OrderPage({ onAddToCart }) {
                     type="button"
                     onClick={() => setBorderId(b.id)}
                     className={`cursor-pointer rounded-xl border-2 p-4 text-left transition ${
-                      borderId === b.id
+                      activeBorder?.id === b.id
                         ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/60'
                         : 'border-neutral-200 dark:border-neutral-700'
                     }`}
@@ -532,7 +724,7 @@ export default function OrderPage({ onAddToCart }) {
                     type="button"
                     onClick={() => setBackingId(b.id)}
                     className={`cursor-pointer rounded-xl border-2 p-3 text-left transition ${
-                      backingId === b.id
+                      activeBacking?.id === b.id
                         ? 'border-accent bg-accent/5'
                         : 'border-neutral-200 hover:border-primary-300 dark:border-neutral-700'
                     }`}
@@ -580,14 +772,14 @@ export default function OrderPage({ onAddToCart }) {
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <input
                     type="number"
-                    min={typeConfig?.minQty || 10}
+                    min={minQty}
                     max={50000}
                     value={effectiveQty}
-                    onChange={(e) => setQty(Math.max(typeConfig?.minQty || 10, Number(e.target.value) || 10))}
+                    onChange={(e) => setQty(Math.max(minQty, Number(e.target.value) || minQty))}
                     className="w-32 rounded-xl border border-neutral-300 bg-white px-3.5 py-2 font-heading text-lg font-bold dark:border-neutral-700 dark:bg-neutral-900"
                   />
                   <div className="flex flex-wrap gap-1.5">
-                    {QTY_TIERS.filter((t) => t >= (typeConfig?.minQty || 10)).map((tier) => (
+                    {qtyTierOptions.map((tier) => (
                       <button
                         key={tier}
                         type="button"
@@ -651,7 +843,7 @@ export default function OrderPage({ onAddToCart }) {
               </label>
 
               {artworkError && (
-                <p className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300">
+                <p role="alert" className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300">
                   {artworkError}
                 </p>
               )}
@@ -771,7 +963,7 @@ export default function OrderPage({ onAddToCart }) {
                 LIVE ORDER SUMMARY
               </p>
               <h2 className="mt-1 font-heading text-2xl font-black text-primary-800 uppercase dark:text-white">
-                {typeConfig?.name} Patches
+                {typeConfig?.name ? `${typeConfig.name} Patches` : 'Custom Patches'}
               </h2>
 
               <dl className="mt-4 divide-y divide-neutral-100 text-sm dark:divide-neutral-700">
@@ -787,11 +979,11 @@ export default function OrderPage({ onAddToCart }) {
                 </div>
                 <div className="flex justify-between py-2">
                   <dt className="text-neutral-500">Border</dt>
-                  <dd className="font-bold">{activeBorder?.name}</dd>
+                  <dd className="font-bold">{activeBorder?.name || 'Unavailable'}</dd>
                 </div>
                 <div className="flex justify-between py-2">
                   <dt className="text-neutral-500">Backing</dt>
-                  <dd className="font-bold">{activeBacking?.name}</dd>
+                  <dd className="font-bold">{activeBacking?.name || 'Unavailable'}</dd>
                 </div>
                 <div className="flex justify-between py-2">
                   <dt className="text-neutral-500">Quantity</dt>
@@ -800,7 +992,7 @@ export default function OrderPage({ onAddToCart }) {
                 <div className="flex justify-between py-2">
                   <dt className="text-neutral-500">Turnaround</dt>
                   <dd className="font-bold">
-                    {rush && typeConfig?.rushAvailable ? '⚡ Rush (5–10 days)' : typeConfig?.turnaround}
+                    {rush && typeConfig?.rushAvailable ? '⚡ Rush (5–10 days)' : typeConfig?.turnaround || 'Standard'}
                   </dd>
                 </div>
                 <div className="flex justify-between py-2">
@@ -821,17 +1013,26 @@ export default function OrderPage({ onAddToCart }) {
                 </p>
               </div>
 
+              {submitError && (
+                <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
               <div className="mt-5 space-y-2.5">
                 <button
                   type="submit"
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-accent py-3.5 font-heading text-lg font-black text-white uppercase shadow-lg transition hover:bg-accent-600"
+                  disabled={submitting || !typeConfig?.enabled}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-accent py-3.5 font-heading text-lg font-black text-white uppercase shadow-lg transition hover:bg-accent-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Place Order &amp; Get Free Proof →
+                  {submitting ? 'Submitting Order...' : 'Place Order & Get Free Proof →'}
                 </button>
                 <button
                   type="button"
+                  disabled={!typeConfig?.enabled}
                   onClick={handleAddOrderToCart}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-primary-600 bg-transparent py-2.5 font-heading text-base font-bold text-primary-700 uppercase transition hover:bg-primary-50 dark:border-primary-400 dark:text-primary-200 dark:hover:bg-white/10"
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-primary-600 bg-transparent py-2.5 font-heading text-base font-bold text-primary-700 uppercase transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-primary-400 dark:text-primary-200 dark:hover:bg-white/10"
                 >
                   <ShoppingCart className="size-4" />
                   Add to Cart

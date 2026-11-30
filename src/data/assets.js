@@ -12,7 +12,7 @@ export const ASSETS = {
   "typeLeather": "/assets/types/leather-new.jpg",
   "home35": "/assets/home3.5.webp",
   "ytThumb": "/assets/yt-how-to-order.webp",
-  "hatHero": "/assets/hat-hero.webp",
+  "hatHero": "/assets/hat-hero-new.png",
   "purposeUniforms": "/assets/home/uniforms.webp",
   "purposeBusiness": "/assets/home/business.webp",
   "purposePersonal": "/assets/home/personal.webp",

@@ -11,6 +11,7 @@ import {
   NAME_QTY_TIERS,
   NAME_SIZES,
   NAME_ROWS,
+  PATCH_PRICING_META,
   PRINTED_ROWS,
   PVC_2D_ROWS,
   PVC_3D_ROWS,
@@ -68,6 +69,8 @@ export default function PricingPage({ onAddToCart }) {
   const [shape, setShape] = useState('rectangle')
   const [patchType, setPatchType] = useState('embroidered')
   const [coverage, setCoverage] = useState('minimum')
+  const [pvcStyle, setPvcStyle] = useState('2D')
+  const [leatherVariant, setLeatherVariant] = useState('faux-engraved')
   const [size, setSize] = useState(3)
   const [qty, setQty] = useState(100)
 
@@ -75,19 +78,59 @@ export default function PricingPage({ onAddToCart }) {
   const [pvcTab, setPvcTab] = useState('2d')
   const [leatherTab, setLeatherTab] = useState('faux-engraved')
 
+  const minQty = PATCH_PRICING_META[patchType]?.defaultMinQty || 10
+  const effectiveQty = Math.max(minQty, qty)
+
   const unitPrice = useMemo(
-    () => lookupUnitPrice({ patchType, coverage, sizeInches: size, qty }),
-    [patchType, coverage, size, qty],
+    () =>
+      lookupUnitPrice({
+        patchType,
+        coverage: patchType === 'embroidered' ? coverage : undefined,
+        pvcStyle: patchType === 'pvc' ? pvcStyle : undefined,
+        leatherVariant: patchType === 'leather' ? leatherVariant : undefined,
+        sizeInches: size,
+        qty: effectiveQty,
+      }),
+    [patchType, coverage, pvcStyle, leatherVariant, size, effectiveQty],
   )
-  const total = unitPrice * qty
+  const total = Number((unitPrice * effectiveQty).toFixed(2))
   const currentShape = SHAPES.find((s) => s.id === shape) || SHAPES[0]
 
+  const finishSpec =
+    patchType === 'embroidered'
+      ? `${coverage} coverage`
+      : patchType === 'pvc'
+        ? `${pvcStyle} relief`
+        : patchType === 'leather'
+          ? LEATHER_VARIANTS[leatherVariant]?.label || leatherVariant
+          : 'standard finish'
+
   const handleStartOrder = () => {
+    const finishKey =
+      patchType === 'embroidered'
+        ? coverage
+        : patchType === 'pvc'
+          ? pvcStyle
+          : patchType === 'leather'
+            ? leatherVariant
+            : 'standard'
     onAddToCart({
-      id: `${patchType}-${shape}-${size}-${qty}-${coverage}`,
+      id: `pricing-${patchType}-${shape}-${size.toFixed(2)}-${finishKey}`,
       title: `${patchType.toUpperCase()} Custom Patches`,
-      specs: `${size}" ${shape} · ${patchType === 'embroidered' ? `${coverage} coverage` : 'standard finish'}`,
-      qty,
+      specs: `${size}" ${currentShape.label} · ${finishSpec}`,
+      patchType,
+      shape: currentShape.label,
+      width: size.toFixed(2),
+      height: size.toFixed(2),
+      sizeInches: size,
+      coverage: patchType === 'embroidered' ? coverage : PATCH_PRICING_META[patchType]?.defaultFinish,
+      pvcStyle: patchType === 'pvc' ? pvcStyle : undefined,
+      leatherVariant: patchType === 'leather' ? leatherVariant : undefined,
+      extrasPerPatch: 0,
+      rush: false,
+      rushFeePerPatch: 0,
+      minQty,
+      qty: effectiveQty,
       unitPrice,
       totalPrice: total,
     })
@@ -174,7 +217,7 @@ export default function PricingPage({ onAddToCart }) {
               <h2 className="font-heading text-2xl font-black text-primary-800 uppercase dark:text-white">
                 PRICE A PATCH
               </h2>
-              <span className="text-xs font-bold text-neutral-500">Live Table Pricing</span>
+              <span className="text-xs font-bold text-neutral-500">Live Table Pricing · Min {minQty}</span>
             </div>
 
             {/* Type Pills */}
@@ -183,7 +226,11 @@ export default function PricingPage({ onAddToCart }) {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setPatchType(t.id)}
+                  onClick={() => {
+                    const nextMin = PATCH_PRICING_META[t.id]?.defaultMinQty || 10
+                    setPatchType(t.id)
+                    setQty((prev) => Math.max(nextMin, prev))
+                  }}
                   aria-pressed={patchType === t.id}
                   className={`cursor-pointer rounded-full px-3.5 py-1.5 font-heading text-sm font-bold uppercase transition ${
                     patchType === t.id
@@ -196,7 +243,7 @@ export default function PricingPage({ onAddToCart }) {
               ))}
             </div>
 
-            {/* Coverage Switcher */}
+            {/* Coverage / Variant Switcher */}
             {patchType === 'embroidered' && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-heading text-xs font-bold text-neutral-500 uppercase">Coverage:</span>
@@ -212,6 +259,46 @@ export default function PricingPage({ onAddToCart }) {
                     }`}
                   >
                     {cov}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {patchType === 'pvc' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-heading text-xs font-bold text-neutral-500 uppercase">PVC Relief:</span>
+                {['2D', '3D'].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setPvcStyle(mode)}
+                    className={`cursor-pointer rounded-full border border-dashed px-3.5 py-1 font-heading text-xs font-bold uppercase transition ${
+                      pvcStyle === mode
+                        ? 'border-transparent bg-primary-600 text-white'
+                        : 'border-primary-300 text-primary-800 hover:bg-primary-50 dark:text-primary-200'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {patchType === 'leather' && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-heading text-xs font-bold text-neutral-500 uppercase">Finish:</span>
+                {Object.entries(LEATHER_VARIANTS).map(([key]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setLeatherVariant(key)}
+                    className={`cursor-pointer rounded-full border border-dashed px-3 py-1 font-heading text-[11px] font-bold uppercase transition ${
+                      leatherVariant === key
+                        ? 'border-transparent bg-primary-600 text-white'
+                        : 'border-primary-300 text-primary-800 hover:bg-primary-50 dark:text-primary-200'
+                    }`}
+                  >
+                    {key.replace('-', ' ')}
                   </button>
                 ))}
               </div>
@@ -238,15 +325,15 @@ export default function PricingPage({ onAddToCart }) {
               <div>
                 <div className="mb-1 flex items-center justify-between">
                   <label className="font-heading text-sm font-bold text-neutral-500 uppercase">QTY</label>
-                  <span className="font-heading text-xl font-black text-primary-800 dark:text-white">{qty}</span>
+                  <span className="font-heading text-xl font-black text-primary-800 dark:text-white">{effectiveQty}</span>
                 </div>
                 <input
                   type="range"
-                  min={10}
+                  min={minQty}
                   max={2000}
-                  step={10}
-                  value={qty}
-                  onChange={(e) => setQty(Number(e.target.value))}
+                  step={patchType === 'leather' ? 5 : 10}
+                  value={effectiveQty}
+                  onChange={(e) => setQty(Math.max(minQty, Number(e.target.value) || minQty))}
                   className="w-full accent-accent"
                 />
               </div>
@@ -259,7 +346,7 @@ export default function PricingPage({ onAddToCart }) {
                   ${total.toFixed(2)}
                 </p>
                 <p className="text-sm font-semibold text-neutral-600 dark:text-neutral-300">
-                  ${unitPrice.toFixed(2)} each × {qty}
+                  ${unitPrice.toFixed(2)} each × {effectiveQty}
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">
@@ -415,7 +502,7 @@ export default function PricingPage({ onAddToCart }) {
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {Object.entries(LEATHER_VARIANTS).map(([key, item]) => (
+              {Object.entries(LEATHER_VARIANTS).map(([key]) => (
                 <button
                   key={key}
                   type="button"

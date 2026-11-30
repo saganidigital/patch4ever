@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Check, Mail, Phone, Zap } from 'lucide-react'
 import SplitPillCTA from '../components/SplitPillCTA'
 import { ASSETS } from '../data/assets'
+import { PATCH_PRICING_META, lookupUnitPrice } from '../data/pricingData'
 import { BLOG_POSTS, CONTACT, PATCH_TYPES, REVIEWS, STYLE_CATEGORIES } from '../data/siteData'
 
 const ROUTE_CONTENT = {
@@ -158,12 +159,14 @@ export default function CatalogPage({ onAddToCart }) {
                   type="button"
                   onClick={() =>
                     onAddToCart({
-                      id: `hat-${hatStyle}-${hatQty}`,
+                      id: `hat-${hatStyle}`,
                       title: `${hatStyle} w/ Custom Patch`,
                       specs: 'Patched Hat Bundle · Free Setup',
+                      minQty: 12,
+                      baseUnitPrice: 20,
                       qty: hatQty,
                       unitPrice: 20,
-                      totalPrice: hatQty * 20,
+                      totalPrice: Number((hatQty * 20).toFixed(2)),
                     })
                   }
                   className="cursor-pointer rounded-full bg-accent px-7 py-3 font-heading text-lg font-black text-white uppercase shadow-md hover:bg-accent-600"
@@ -208,13 +211,37 @@ export default function CatalogPage({ onAddToCart }) {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation()
+                  const minQty = type.minQty || PATCH_PRICING_META[type.id]?.defaultMinQty || 10
+                  const quickQty = Math.max(minQty, 100)
+                  const pvcStyle = type.id === 'pvc' ? '2D' : undefined
+                  const leatherVariant = type.id === 'leather' ? 'faux-engraved' : undefined
+                  const unitPrice = lookupUnitPrice({
+                    patchType: type.id,
+                    coverage: 'minimum',
+                    pvcStyle,
+                    leatherVariant,
+                    sizeInches: 3,
+                    qty: quickQty,
+                  })
                   onAddToCart({
                     id: `sample-${type.id}`,
-                    title: `${type.fullName} (3" × 100)`,
-                    specs: `Minimum order ${type.minQty} · Free proof & shipping`,
-                    qty: 100,
-                    unitPrice: Number(type.fromPrice.replace('$', '')) * 3,
-                    totalPrice: Number(type.fromPrice.replace('$', '')) * 300,
+                    title: `${type.fullName} (3" × ${quickQty})`,
+                    specs: `Minimum order ${minQty} · Free proof & shipping`,
+                    patchType: type.id,
+                    shape: 'Custom',
+                    width: '3.00',
+                    height: '3.00',
+                    sizeInches: 3,
+                    coverage: type.id === 'embroidered' ? 'minimum' : PATCH_PRICING_META[type.id]?.defaultFinish,
+                    pvcStyle,
+                    leatherVariant,
+                    extrasPerPatch: 0,
+                    rush: false,
+                    rushFeePerPatch: 0,
+                    minQty,
+                    qty: quickQty,
+                    unitPrice,
+                    totalPrice: Number((unitPrice * quickQty).toFixed(2)),
                   })
                 }}
                 className="cursor-pointer rounded-full bg-primary-600 px-4 py-1.5 font-heading text-xs font-bold text-white uppercase hover:bg-primary-700"
