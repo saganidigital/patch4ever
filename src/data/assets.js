@@ -44,7 +44,7 @@ export const ASSETS = {
   "blogDirect": "/assets/blog/p4l-patches-vs-direct-02.jpg",
   "bbbSeal": "/assets/tjm-promos-225617490.png",
   "favicon32": "/assets/favicon-32x32.png",
-  "footerPaw": "/assets/patches-paw.webp",
+  "footerPaw": "/assets/patches-paw-new.webp",
   "maskPatchStyles": "/assets/masks/misc-patch-styles-mask.webp",
   "maskHome35": "/assets/masks/home3.5-mask.webp",
   "maskHome4": "/assets/masks/home4-mask.webp"

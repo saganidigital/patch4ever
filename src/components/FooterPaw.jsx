@@ -19,12 +19,20 @@ export default function FooterPaw({ footerRef }) {
     const pawUrl = ASSETS.footerPaw
     if (!footerEl || !pawUrl) return
 
-    // Preload paw image when footer approaches viewport
+    // Preload paw image eagerly so the first hover never animates an unloaded img
+    let preloadedImg = null
+    if (canSwipe()) {
+      preloadedImg = new Image()
+      preloadedImg.src = pawUrl
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting) && canSwipe()) {
-          const img = new Image()
-          img.src = pawUrl
+          if (!preloadedImg) {
+            preloadedImg = new Image()
+            preloadedImg.src = pawUrl
+          }
           observer.disconnect()
         }
       },
@@ -64,14 +72,16 @@ export default function FooterPaw({ footerRef }) {
 
       if (!side) return
 
+      const pawEl = getOrCreatePaw()
+      const pawImg = pawEl.querySelector('img')
+      if (!pawImg || !pawImg.complete || pawImg.naturalWidth === 0) return
+
       nextAllowedRef.current = now + COOLDOWN_MS
 
       const isLeft = side === 'left'
       const distFromEdge = isLeft ? e.clientX : window.innerWidth - e.clientX
       const reach = Math.min(340, Math.max(220, distFromEdge + 50))
       const top = Math.min(Math.max(e.clientY - PAW_HEIGHT / 2, 8), window.innerHeight - PAW_HEIGHT - 8)
-
-      const pawEl = getOrCreatePaw()
       pawEl.style.top = `${top}px`
       pawEl.style.left = isLeft ? `-${PAW_WIDTH}px` : 'auto'
       pawEl.style.right = isLeft ? 'auto' : `-${PAW_WIDTH}px`
