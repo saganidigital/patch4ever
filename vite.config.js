@@ -14,6 +14,10 @@ function localApiPlugin() {
       }
 
       server.middlewares.use(async (req, res, next) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff')
+        res.setHeader('X-Frame-Options', 'DENY')
+        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+
         const urlPath = (req.url || '').split('?')[0]
         const routes = {
           '/api/admin/login': () => import('./api/admin/login.js'),
@@ -22,10 +26,20 @@ function localApiPlugin() {
           '/api/orders': () => import('./api/orders.js'),
           '/api/catalog': () => import('./api/catalog.js'),
           '/api/newsletter': () => import('./api/newsletter.js'),
+          '/api/contact': () => import('./api/contact.js'),
+          '/api/uploads/sign': () => import('./api/uploads/sign.js'),
         }
 
         const loader = routes[urlPath]
-        if (!loader) return next()
+        if (!loader) {
+          if (/^\/(api|database_coding|scripts)(\/|$)|^\/(\.env|vercel\.json)/i.test(urlPath)) {
+            res.statusCode = 404
+            res.setHeader('Content-Type', 'application/json; charset=utf-8')
+            res.end(JSON.stringify({ error: 'Not found.' }))
+            return
+          }
+          return next()
+        }
 
         // Reload .env on each local API call so env edits apply immediately
         const freshEnv = loadEnv(server.config.mode, process.cwd(), '')

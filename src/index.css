@@ -43,7 +43,7 @@
 }
 
 :root {
-  --below-main-nav-height: 2.5rem;
+  --below-main-nav-height: 0px;
 }
 
 @layer base {
@@ -300,7 +300,7 @@
   transform: rotate(-6deg);
 }
 
-/* Hang Tag Card (Trusted Since 2003) */
+/* Hang Tag Card (Live Price Estimator) */
 .hang-tag-card {
   position: relative;
   transition: transform 0.25s ease-out;

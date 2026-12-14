@@ -35,7 +35,7 @@ const ROUTE_CONTENT = {
   '/reviews': {
     eyebrow: 'VERIFIED FEEDBACK',
     title: 'Customer Reviews',
-    subtitle: 'Rated 4.8/5 across thousands of orders for sports teams, military units, fire departments, and brands since 2003.',
+    subtitle: 'Verified feedback from firehouses, outdoor brands, athletic teams, and merch studios.',
     image: ASSETS.home35,
   },
   '/gallery': {
@@ -53,13 +53,13 @@ const ROUTE_CONTENT = {
   '/contact': {
     eyebrow: 'GET IN TOUCH',
     title: 'Contact Patch4Ever',
-    subtitle: 'Reach our Ocala, Florida patch specialists by phone, email, or message.',
+    subtitle: 'Reach our Austin, Texas patch specialists by phone, email, or message.',
     image: ASSETS.lowPricesWhite,
   },
   '/about': {
-    eyebrow: 'SINCE 2003',
-    title: 'About Patch4Ever.com',
-    subtitle: 'Over twenty years crafting millions of custom patches for military units, first responders, Fortune 500 brands, and clubs.',
+    eyebrow: 'OUR STUDIO',
+    title: 'About Patch4Ever',
+    subtitle: 'Factory-direct custom patches crafted for uniforms, outdoor brands, first responders, and clubs nationwide.',
     image: ASSETS.step3Patch,
   },
 }

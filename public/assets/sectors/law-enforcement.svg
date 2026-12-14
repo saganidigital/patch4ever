@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 96">
+  <g transform="translate(14, 14)">
+    <path d="M34 4 L58 14 V38 C58 53 46 62 34 65 C22 62 10 53 10 38 V14 Z" fill="#172554" stroke="#eab308" stroke-width="3"/>
+    <polygon points="34,17 38,28 50,28 40,35 44,46 34,39 24,46 28,35 18,28 30,28" fill="#eab308"/>
+  </g>
+  <text x="84" y="43" font-family="Arial, sans-serif" font-weight="900" font-size="14" fill="#172554" letter-spacing="0.4">PATROL &amp;</text>
+  <text x="84" y="61" font-family="Arial, sans-serif" font-weight="700" font-size="11" fill="#ca8a04" letter-spacing="1">UNIFORMS</text>
+</svg>

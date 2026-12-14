@@ -2,8 +2,6 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Clock, Mail, MapPin, Phone, Send } from 'lucide-react'
 import Logo from './Logo'
-import FooterPaw from './FooterPaw'
-import { ASSETS } from '../data/assets'
 import { CONTACT, FOOTER_LINKS } from '../data/siteData'
 import { isValidEmail } from '../data/orderStore'
 
@@ -99,7 +97,6 @@ export default function Footer() {
 
       {/* Main Deep Teal Footer */}
       <footer ref={footerRef} className="site-footer relative w-full select-none bg-primary-800 text-white dark:bg-primary-950">
-        <FooterPaw footerRef={footerRef} />
         <div className="mx-auto max-w-7xl px-6 pb-10 pt-12">
           <div className="grid grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-12">
             {/* Brand & Contact */}
@@ -260,36 +257,16 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Divider + Copyright + BBB + Legal */}
+          {/* Divider + Copyright + Legal */}
           <div className="mt-10 border-t border-white/15 pt-8">
             <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-              <div className="flex w-full items-center justify-between gap-4 sm:w-auto sm:justify-start sm:gap-5">
-                <p className="text-xs text-primary-100">
-                  Copyright © 2003 - 2026 &nbsp;{' '}
-                  <a
-                    href="https://www.tjmpromos.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-white no-underline hover:underline"
-                  >
-                    TJM Promos, Inc.
-                  </a>{' '}
-                  All Rights Reserved
-                </p>
-                <a
-                  href="https://www.bbb.org/us/fl/ocala/profile/wearable-promotional-products/tjm-promos-inc-0733-225617490#bbbseal"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="TJM Promos, Inc., Wearable Promotional Products, Ocala, FL"
-                  className="inline-block shrink-0 rounded bg-white/95 p-0.5 shadow"
-                >
-                  <img
-                    src={ASSETS.bbbSeal}
-                    alt="TJM Promos, Inc., Promotional Products, Ocala, FL"
-                    className="h-10 w-auto sm:h-11"
-                  />
-                </a>
-              </div>
+              <p className="text-xs text-primary-100">
+                Copyright © 2026{' '}
+                <Link to="/" className="font-semibold text-white no-underline hover:underline">
+                  Patch4Ever
+                </Link>
+                . All Rights Reserved.
+              </p>
 
               <div className="flex items-center gap-5 text-xs">
                 <Link to="/policies/terms-and-conditions" className="text-primary-100 no-underline hover:text-white hover:underline">
@@ -303,9 +280,9 @@ export default function Footer() {
 
             <div className="mt-6 space-y-2 text-[11px] leading-relaxed text-primary-200/85">
               <p>
-                All symbols, logos, and slogans depicted on this site are registered trademarks of their respective owners. By submitting designs to TJM Promos, Inc., the purchasing party warrants that they have or have had the legal right to reproduce or have reproduced any logo or other image associated with their order. Images on this site are samples used for illustrative purposes only and are not for sale.
+                All symbols, logos, and slogans depicted on this site are registered trademarks of their respective owners. By submitting designs to Patch4Ever, the purchasing party warrants that they have the legal right to reproduce any logo or artwork associated with their order. Sample patches shown are for illustrative purposes only and are not for resale.
               </p>
-              <p>† Free shipping is only throughout the continental United States</p>
+              <p>† Free shipping is available throughout the continental United States.</p>
             </div>
           </div>
         </div>

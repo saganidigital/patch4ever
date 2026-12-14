@@ -358,24 +358,6 @@ export default function Header({ darkMode, onToggleDark, cartCount, onOpenCart }
             </div>
           )}
         </section>
-
-        {/* Rush Patches Announcement Strip (40px) */}
-        <Link
-          to="/rush-patches"
-          className="group relative z-10 flex h-10 items-center justify-center gap-x-2.5 overflow-hidden border-y border-white/15 bg-primary-950/55 px-4 text-sm whitespace-nowrap text-white no-underline backdrop-blur-sm transition-colors hover:bg-primary-950/75"
-        >
-          <span className="rounded-full bg-accent px-2 py-0.5 font-heading text-[11px] font-black uppercase tracking-wider text-white">
-            NEW
-          </span>
-          <span className="inline-flex items-center gap-1 font-heading text-sm font-bold uppercase tracking-wide text-white">
-            <Zap className="size-3.5 fill-accent text-accent" />
-            RUSH PATCHES
-          </span>
-          <span className="hidden text-white/90 sm:inline">Embroidered patches in 5–10 days.</span>
-          <span className="font-semibold underline decoration-white/60 underline-offset-4 group-hover:decoration-white">
-            See rush options →
-          </span>
-        </Link>
       </header>
 
       {/* Sticky Scroll Header / Mobile Peek Bar */}

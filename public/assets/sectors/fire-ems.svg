@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 96">
+  <rect x="4" y="4" width="172" height="88" rx="14" fill="#ffffff" />
+  <g transform="translate(18, 14)">
+    <path d="M34 4 L44 20 L62 16 L52 34 L62 52 L44 48 L34 64 L24 48 L6 52 L16 34 L6 16 L24 20 Z" fill="#b91c1c" stroke="#1f2937" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="34" cy="34" r="13" fill="#fef3c7" stroke="#1f2937" stroke-width="2"/>
+    <path d="M34 23 C38 29, 41 33, 39 39 C37 42, 31 42, 29 38 C28 34, 31 29, 34 23 Z" fill="#e8590c"/>
+  </g>
+  <text x="92" y="43" font-family="Arial, sans-serif" font-weight="900" font-size="16" fill="#1f2937" letter-spacing="0.5">FIRE &amp; EMS</text>
+  <text x="92" y="61" font-family="Arial, sans-serif" font-weight="700" font-size="11" fill="#b91c1c" letter-spacing="1.2">CREW BADGES</text>
+</svg>

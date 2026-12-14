@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 96">
+  <g transform="translate(14, 14)">
+    <circle cx="34" cy="34" r="28" fill="#14532d" stroke="#f59e0b" stroke-width="3"/>
+    <polygon points="34,14 54,50 14,50" fill="#fef3c7"/>
+    <polygon points="34,30 42,50 26,50" fill="#e8590c"/>
+  </g>
+  <text x="84" y="43" font-family="Arial, sans-serif" font-weight="900" font-size="15" fill="#14532d" letter-spacing="0.4">CAMPS &amp;</text>
+  <text x="84" y="61" font-family="Arial, sans-serif" font-weight="700" font-size="11" fill="#d97706" letter-spacing="1">SCOUTING</text>
+</svg>

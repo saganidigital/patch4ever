@@ -9,6 +9,7 @@ import QuotePage from './pages/QuotePage'
 import PricingPage from './pages/PricingPage'
 import OrderPage from './pages/OrderPage'
 import CatalogPage from './pages/CatalogPage'
+import PolicyPage from './pages/PolicyPage'
 import { lookupUnitPrice } from './data/pricingData'
 
 const AdminPage = lazy(() => import('./pages/AdminPage'))
@@ -173,6 +174,8 @@ export function AppShell() {
           />
           <Route path="/quote" element={<QuotePage onClearCart={handleClearCart} />} />
           <Route path="/pricing" element={<PricingPage onAddToCart={handleAddToCart} />} />
+          <Route path="/policies/privacy-policy" element={<PolicyPage mode="privacy" />} />
+          <Route path="/policies/terms-and-conditions" element={<PolicyPage mode="terms" />} />
           <Route
             path="/admin"
             element={

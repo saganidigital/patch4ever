@@ -22,8 +22,8 @@ create table if not exists public.orders (
   upgrades jsonb not null default '[]'::jsonb,
   qty integer not null check (qty > 0 and qty <= 1000000),
   rush boolean not null default false,
-  unit_price numeric(10, 2) not null check (unit_price >= 0),
-  total_price numeric(12, 2) not null check (total_price >= 0),
+  unit_price numeric(10, 2) not null check (unit_price > 0),
+  total_price numeric(12, 2) not null check (total_price > 0),
   customer_name text not null,
   email text not null,
   phone text not null default '',
@@ -56,10 +56,21 @@ create table if not exists public.newsletter_subscribers (
   subscribed_at timestamptz not null default now()
 );
 
--- 5. Automatic updated_at trigger
+-- 5. Contact Form Messages (server-only via service_role)
+create table if not exists public.contact_messages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null,
+  subject text not null default '',
+  message text not null,
+  created_at timestamptz not null default now()
+);
+
+-- 6. Automatic updated_at trigger (pinned search_path)
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -85,6 +96,7 @@ create trigger trg_catalog_config_updated_at
 alter table public.orders enable row level security;
 alter table public.catalog_config enable row level security;
 alter table public.newsletter_subscribers enable row level security;
+alter table public.contact_messages enable row level security;
 
 drop policy if exists "Public can read catalog config" on public.catalog_config;
 create policy "Public can read catalog config"

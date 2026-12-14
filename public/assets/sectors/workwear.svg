@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 96">
+  <g transform="translate(14, 14)">
+    <rect x="6" y="8" width="56" height="52" rx="10" fill="#334155" stroke="#0f172a" stroke-width="2.5"/>
+    <circle cx="34" cy="34" r="14" fill="none" stroke="#f59e0b" stroke-width="5" stroke-dasharray="6 4"/>
+    <circle cx="34" cy="34" r="6" fill="#f8fafc"/>
+  </g>
+  <text x="84" y="43" font-family="Arial, sans-serif" font-weight="900" font-size="14" fill="#0f172a" letter-spacing="0.4">WORKWEAR</text>
+  <text x="84" y="61" font-family="Arial, sans-serif" font-weight="700" font-size="11" fill="#475569" letter-spacing="1">CREW FLEETS</text>
+</svg>

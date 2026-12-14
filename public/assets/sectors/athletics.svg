@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 96">
+  <g transform="translate(16, 14)">
+    <path d="M32 4 L58 14 V36 C58 51 45 61 32 65 C19 61 6 51 6 36 V14 Z" fill="#1e3a8a" stroke="#0f172a" stroke-width="2.5"/>
+    <polygon points="32,16 36,27 48,27 38,34 42,46 32,39 22,46 26,34 16,27 28,27" fill="#e8590c" stroke="#ffffff" stroke-width="1.5"/>
+  </g>
+  <text x="86" y="43" font-family="Arial, sans-serif" font-weight="900" font-size="15" fill="#0f172a" letter-spacing="0.5">ATHLETICS</text>
+  <text x="86" y="61" font-family="Arial, sans-serif" font-weight="700" font-size="11" fill="#e8590c" letter-spacing="1">YOUTH &amp; PRO</text>
+</svg>

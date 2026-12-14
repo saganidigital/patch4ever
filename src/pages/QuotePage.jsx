@@ -873,7 +873,7 @@ export default function QuotePage({ onClearCart }) {
             <div className="rounded-3xl bg-primary-800 p-6 text-white shadow-md">
               <h3 className="font-heading text-xl font-black uppercase">NEED HELP?</h3>
               <p className="mt-1 text-sm text-primary-100">
-                Talk directly with a patch specialist in Ocala, Florida.
+                Talk directly with a Patch4Ever specialist in Austin, TX.
               </p>
               <div className="mt-4 space-y-2.5 text-sm font-bold">
                 <a href={CONTACT.phoneHref} className="flex items-center gap-2.5 text-white no-underline hover:text-accent-300">
