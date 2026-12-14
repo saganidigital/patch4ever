@@ -123,10 +123,10 @@ export default function HomePage() {
           <div className="grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-6">
             <div className="order-2 text-center lg:order-1 lg:col-span-6 lg:text-left">
               <h1 className="m-0 font-heading text-[clamp(2.75rem,4.5vw,4.25rem)] leading-[0.94] font-bold tracking-[-0.01em] text-white drop-shadow-[0_2px_10px_rgb(0_0_0/0.35)]">
-                <MaskedText as="span" text="Custom patches." delay={40} wordStep={55} immediate className="block" />
-                <MaskedText as="span" text="Built to outlast." delay={140} wordStep={55} immediate className="block" />
+                <MaskedText as="span" text="Your design." delay={40} wordStep={55} immediate className="block" />
+                <MaskedText as="span" text="Stitched right." delay={140} wordStep={55} immediate className="block" />
                 <RevealBlock as="span" variant="fade-up" delay={240} immediate className="hero-deadline-underline mt-1 text-accent">
-                  Proofed before you pay.
+                  Built to last.
                 </RevealBlock>
               </h1>
 
