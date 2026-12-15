@@ -246,9 +246,9 @@ export const WHY_CHOOSE_ROWS = [
     image: ASSETS.bestPrice,
     alt: 'Embroidered and leather-textured Best Price patch tag',
     paragraphs: [
-      'Great custom patches shouldn’t come with surprise art charges or hidden digitizing fees. Patch4Ever keeps pricing straightforward with clear quantity tiers starting at 10 pieces.',
-      'Whether you’re ordering a small batch for a local club or thousands of uniform crests for a national fleet, every order receives the same high-density stitching and strict quality inspection.',
-      'Use our live pricing tables or interactive estimator to lock in your unit cost before you even upload a file.',
+      'Avoid unexpected costs for artwork and digitising when ordering personalised patches. Patch4Ever offers transparent pricing grouped from a minimum order of 10.',
+      'Whether you require a limited number of patches for a community group – or hundreds (or even thousands) of identical patches for a country wide organisation – each order benefits from the same superior quality high stitch density and rigorous checks.',
+      'Prior to submitting your design, use our online price calculators to determine how much each patch will cost.',
     ],
   },
   {
@@ -256,9 +256,9 @@ export const WHY_CHOOSE_ROWS = [
     image: ASSETS.designProcess,
     alt: 'A design transformation image showing a sketch transitioning into a full-color patch.',
     paragraphs: [
-      'You don’t need print-ready vector files to get started. Send us a PNG, PDF, photo of an old patch, or a quick hand-drawn concept—our in-house artists handle the rest.',
-      'We optimize line weights, letter spacing, and stitch direction so small text stays legible and colors pop on the finished fabric.',
-      'Every revision round is included free until your digital proof looks exactly right.',
+      'No need to supply professionally produced vectors. Simply email us a PNG, PDF, old patch image or even a hand sketched design – we take care of the rest.',
+      'Our designers adjust and enhance designs to ensure that fine detail remains clear to view and colours stand out when printed.',
+      'All amendment stages are provided at no cost – until you are happy with how your on-screen sample appears.',
     ],
   },
   {
@@ -266,9 +266,9 @@ export const WHY_CHOOSE_ROWS = [
     image: ASSETS.variety1,
     alt: 'A studio stack of custom embroidered, woven, and chenille patches showing different shapes, borders, and backings.',
     paragraphs: [
-      'Every garment and gear bag calls for a different finish. Choose classic raised merrowed borders for circles and shields, or crisp laser hot-cut edges for custom die-cut silhouettes.',
-      'Pair your patch with heat-activated iron-on backing, heavy-duty sew-on canvas, peel-and-stick adhesive, or tactical hook-and-loop Velcro for quick swaps across uniforms and packs.',
-      'Need specialty metallic threads, glow-in-the-dark accents, or 3D puff embroidery? Our team can spec those right into your proof.',
+      'Different finishing options are required for each item. Select either traditional merrowed seams (for round and shaped patches) or precise laser cut edges (for bespoke die cut shapes).',
+      'Attach your patches using self adhesive, strong canvas for sewing on, or easy to apply velcro (for military style) to change patches rapidly on both clothing and equipment bags.',
+      'For specialist materials such as reflective and luminous threads together with 3D puffed patches – we can design these specifically for your sample check.',
     ],
   },
 ]

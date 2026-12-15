@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Hexagon, RectangleHorizontal, Shield, Circle } from 'lucide-react'
+import { Hexagon, RectangleHorizontal, Shield, Circle } from 'lucide-react'
 import {
   EMBROIDERED_COVERAGE_TABLES,
   EMBROIDERED_QTY_TIERS,
@@ -145,23 +145,6 @@ export default function PricingPage({ onAddToCart }) {
         <p className="mx-auto mt-3 max-w-2xl text-lg text-neutral-600 dark:text-neutral-300">
           Prices for every patch type, size and quantity. The more patches you order, the less each one costs.
         </p>
-
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          {[
-            'FREE ARTWORK & DESIGN',
-            'FREE SETUP',
-            'UP TO 7 THREAD COLORS',
-            'FREE SHIPPING† (WITHIN THE CONTINENTAL U.S.)',
-          ].map((badge) => (
-            <span
-              key={badge}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 font-heading text-xs font-bold tracking-wider text-primary-800 uppercase shadow-xs ring-1 ring-primary-200 dark:bg-neutral-800 dark:text-primary-200 dark:ring-primary-800"
-            >
-              <Check className="size-3.5 text-accent" />
-              {badge}
-            </span>
-          ))}
-        </div>
       </div>
 
       {/* Interactive PRICE A PATCH Calculator */}

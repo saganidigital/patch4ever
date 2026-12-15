@@ -1,97 +1,14 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Mail, MapPin, Phone, Send } from 'lucide-react'
+import { Clock, Mail, MapPin, Phone } from 'lucide-react'
 import Logo from './Logo'
 import { CONTACT, FOOTER_LINKS } from '../data/siteData'
-import { isValidEmail } from '../data/orderStore'
 
 export default function Footer() {
   const footerRef = useRef(null)
-  const [email, setEmail] = useState('')
-  const [subscribed, setSubscribed] = useState(false)
-  const [subscribing, setSubscribing] = useState(false)
-  const [subscribeError, setSubscribeError] = useState('')
-
-  const handleSubscribe = async (e) => {
-    e.preventDefault()
-    setSubscribeError('')
-    const cleanEmail = email.trim().toLowerCase()
-    if (!isValidEmail(cleanEmail)) {
-      setSubscribeError('Please enter a valid email address.')
-      return
-    }
-    setSubscribing(true)
-    try {
-      const res = await fetch('/api/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ email: cleanEmail }),
-      })
-      const data = await res.json().catch(() => null)
-      if (!res.ok) {
-        setSubscribeError(data?.error || 'Subscription failed. Please try again later.')
-        return
-      }
-      setSubscribed(true)
-      setEmail('')
-    } catch {
-      setSubscribeError('Unable to reach subscription service. Please try again shortly.')
-    } finally {
-      setSubscribing(false)
-    }
-  }
 
   return (
     <div className="relative z-10">
-      {/* Bright Orange Newsletter Signup Bar */}
-      <section className="bg-accent-600 py-5 text-white shadow-inner">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 px-4 sm:flex-row sm:gap-6">
-          <h2 className="font-heading text-2xl font-black tracking-tight text-white sm:text-3xl">
-            Sign up to get BIG DISCOUNTS!
-          </h2>
-
-          {subscribed ? (
-            <div className="rounded-lg bg-primary-800 px-5 py-2.5 text-sm font-bold text-white shadow">
-              Thanks for subscribing! Watch your inbox for exclusive patch discounts.
-            </div>
-          ) : (
-            <div className="w-full max-w-md">
-              <form onSubmit={handleSubscribe} className="flex h-[54px] w-full items-stretch overflow-hidden rounded-lg bg-white shadow-md sm:h-12">
-                <label htmlFor="newsletter-email" className="sr-only">
-                  Email address
-                </label>
-                <input
-                  id="newsletter-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value)
-                    if (subscribeError) setSubscribeError('')
-                  }}
-                  placeholder="Enter your email"
-                  className="min-w-0 flex-1 bg-white px-4 text-sm text-neutral-800 placeholder:text-neutral-400 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={subscribing}
-                  className="inline-flex cursor-pointer items-center gap-2 bg-primary-600 px-5 font-heading text-base font-bold uppercase tracking-wide text-white transition-colors hover:bg-primary-700 disabled:opacity-60"
-                >
-                  <Send className="size-4" />
-                  {subscribing ? 'SAVING...' : 'SIGN UP'}
-                </button>
-              </form>
-              {subscribeError && (
-                <p role="alert" className="mt-2 rounded-md bg-red-950/80 px-3 py-1.5 text-xs font-semibold text-red-100">
-                  {subscribeError}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
-
       {/* Diagonal Merrow Stitch Trim */}
       <div className="footer-merrow" aria-hidden="true" />
 

@@ -2,7 +2,7 @@
 export const ASSETS = {
   "bgTwillLight": "/assets/background-p4l-light.webp",
   "bgTwillDark": "/assets/background-p4l-dark.webp",
-  "wallOPatches": "/assets/hero-patch-wall.webp",
+  "wallOPatches": "/assets/hero-patch-wall-new.webp",
   "miscPatchStyles": "/assets/hero-patch-cluster-new.png",
   "typeEmbroidered": "/assets/types/embroidered-new.jpg",
   "typeWoven": "/assets/types/woven-new.jpg",

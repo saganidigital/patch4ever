@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
+  ArrowRight,
   ChevronDown,
-  ChevronRight,
-  Home,
   Mail,
   Menu,
   Moon,
@@ -70,89 +69,17 @@ export default function Header({ darkMode, onToggleDark, cartCount, onOpenCart }
 
   return (
     <>
-      <header className={`relative z-30 select-none ${isHome ? '' : 'bg-primary-900'}`}>
-        {/* Top Utility Bar (44px) */}
-        <section className="relative z-20 bg-white text-sm shadow-sm dark:bg-primary-950">
-          <div className="mx-auto flex h-11 max-w-7xl items-center justify-between px-4 sm:px-6">
-            <nav aria-label="Breadcrumbs" className="flex items-center gap-2">
-              <Link
-                to="/"
-                className="inline-flex size-9 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-primary-700 dark:text-neutral-300 dark:hover:bg-white/10"
-                title="Custom Patches Home"
-              >
-                <Home className="size-5" />
-                <span className="sr-only">Custom Patches</span>
-              </Link>
-              {!isHome && (
-                <span className="hidden items-center gap-1.5 text-xs font-semibold text-neutral-500 sm:flex dark:text-neutral-400">
-                  <ChevronRight className="size-3.5" />
-                  <span className="capitalize text-primary-700 dark:text-primary-300">
-                    {pathname.replace(/^\//, '').replace(/-/g, ' ').replace(/\/$/, '')}
-                  </span>
-                </span>
-              )}
-            </nav>
-
-            <nav aria-label="Utility" className="flex items-center gap-1 sm:gap-3">
-              <a
-                href={`mailto:${CONTACT.email}`}
-                className="inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-md px-2 text-primary-700 transition-colors hover:bg-neutral-100 dark:text-white dark:hover:bg-white/10"
-              >
-                <Mail className="size-5 shrink-0" />
-                <span className="text-[15px] font-bold max-lg:sr-only">{CONTACT.email}</span>
-              </a>
-
-              <a
-                href={CONTACT.phoneHref}
-                className="inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-md px-2 text-primary-700 transition-colors hover:bg-neutral-100 dark:text-white dark:hover:bg-white/10"
-              >
-                <Phone className="size-5 shrink-0" />
-                <span className="text-[15px] font-bold max-sm:sr-only">{CONTACT.phone}</span>
-              </a>
-
-              <button
-                type="button"
-                onClick={onOpenCart}
-                title="View cart"
-                className="relative inline-flex size-10 cursor-pointer items-center justify-center rounded-md text-primary-700 transition-colors hover:bg-neutral-100 dark:text-white dark:hover:bg-white/10"
-              >
-                <ShoppingCart className="size-5" />
-                {cartCount > 0 && (
-                  <span className="absolute right-0.5 top-0.5 grid min-w-4.5 place-items-center rounded-full bg-accent px-1 text-[11px] font-black leading-4 text-white">
-                    {cartCount}
-                  </span>
-                )}
-              </button>
-
-              <div className="ml-1 border-l border-neutral-200 pl-1.5 dark:border-white/15">
-                <button
-                  type="button"
-                  onClick={onToggleDark}
-                  title={darkMode ? 'Turn on light mode' : 'Turn on dark mode'}
-                  aria-label={darkMode ? 'Turn on light mode' : 'Turn on dark mode'}
-                  className="inline-flex size-10 cursor-pointer items-center justify-center rounded-md text-primary-700 transition-colors hover:bg-neutral-100 sm:bg-neutral-100 sm:hover:bg-neutral-200 dark:text-white dark:hover:bg-white/15 sm:dark:bg-white/10"
-                >
-                  {darkMode ? <Moon className="size-5" /> : <Sun className="size-5" />}
-                </button>
-              </div>
-            </nav>
-          </div>
-        </section>
-
-        {/* Main Navigation Bar (71px) */}
-        <section
-          className={`relative z-20 shadow-sm backdrop-blur-sm ${
-            isHome ? 'bg-teal-500/10' : 'bg-primary-800/95'
-          }`}
-        >
-          <div className="mx-auto flex h-[71px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+      <header className="relative z-30 select-none bg-neutral-900">
+        {/* Single-Row Sleek Charcoal Navigation Bar */}
+        <section className="relative z-20 border-b border-white/10 bg-neutral-900/95 shadow-lg shadow-black/25 backdrop-blur-md">
+          <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
             <Link to="/" className="flex min-h-11 shrink-0 items-center rounded-md" aria-label="Patch4Ever home">
-              <Logo className="h-8 w-auto text-white sm:h-10" />
+              <Logo className="h-8 w-auto text-white sm:h-9" />
             </Link>
 
             {/* Desktop Center Links */}
             <nav aria-label="Main" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
-              {/* PRODUCTS */}
+              {/* PATCH TYPES */}
               <div
                 className="relative"
                 onMouseEnter={() => openMenu('PRODUCTS')}
@@ -162,13 +89,13 @@ export default function Header({ darkMode, onToggleDark, cartCount, onOpenCart }
                   type="button"
                   onClick={() => setActiveMenu(activeMenu === 'PRODUCTS' ? null : 'PRODUCTS')}
                   aria-expanded={activeMenu === 'PRODUCTS'}
-                  className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-md px-3 font-heading text-base font-bold uppercase tracking-wide text-white transition-colors hover:bg-white/10"
+                  className="nav-link-glow inline-flex h-11 cursor-pointer items-center gap-1 rounded-md px-3 font-heading text-sm font-bold uppercase tracking-wider text-neutral-100 transition-colors hover:text-white xl:text-[15px]"
                 >
-                  PRODUCTS <ChevronDown className={`size-4 transition-transform ${activeMenu === 'PRODUCTS' ? 'rotate-180' : ''}`} />
+                  PATCH TYPES <ChevronDown className={`size-4 text-accent transition-transform ${activeMenu === 'PRODUCTS' ? 'rotate-180' : ''}`} />
                 </button>
               </div>
 
-              {/* STYLES */}
+              {/* USE CASES */}
               <div
                 className="relative"
                 onMouseEnter={() => openMenu('STYLES')}
@@ -178,80 +105,71 @@ export default function Header({ darkMode, onToggleDark, cartCount, onOpenCart }
                   type="button"
                   onClick={() => setActiveMenu(activeMenu === 'STYLES' ? null : 'STYLES')}
                   aria-expanded={activeMenu === 'STYLES'}
-                  className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-md px-3 font-heading text-base font-bold uppercase tracking-wide text-white transition-colors hover:bg-white/10"
+                  className="nav-link-glow inline-flex h-11 cursor-pointer items-center gap-1 rounded-md px-3 font-heading text-sm font-bold uppercase tracking-wider text-neutral-100 transition-colors hover:text-white xl:text-[15px]"
                 >
-                  STYLES <ChevronDown className={`size-4 transition-transform ${activeMenu === 'STYLES' ? 'rotate-180' : ''}`} />
+                  USE CASES <ChevronDown className={`size-4 text-accent transition-transform ${activeMenu === 'STYLES' ? 'rotate-180' : ''}`} />
                 </button>
               </div>
 
               <Link
-                to="/options"
-                className="inline-flex h-11 items-center rounded-md px-3 font-heading text-base font-bold uppercase tracking-wide text-white no-underline transition-colors hover:bg-white/10"
-              >
-                OPTIONS
-              </Link>
-
-              <Link
                 to="/rush-patches"
-                className="inline-flex h-11 items-center gap-1.5 rounded-md px-3 font-heading text-base font-bold uppercase tracking-wide text-white no-underline transition-colors hover:bg-white/10"
+                aria-current={pathname === '/rush-patches' ? 'page' : undefined}
+                className="nav-link-glow inline-flex h-11 items-center gap-1 rounded-md px-3 font-heading text-sm font-bold uppercase tracking-wider text-neutral-100 no-underline transition-colors hover:text-white xl:text-[15px]"
               >
                 <Zap className="size-4 fill-accent text-accent" />
-                RUSH PATCHES
+                RUSH
               </Link>
 
               <Link
                 to="/pricing"
-                className="inline-flex h-11 items-center rounded-md px-3 font-heading text-base font-bold uppercase tracking-wide text-white no-underline transition-colors hover:bg-white/10"
+                aria-current={pathname === '/pricing' ? 'page' : undefined}
+                className="nav-link-glow inline-flex h-11 items-center rounded-md px-3 font-heading text-sm font-bold uppercase tracking-wider text-neutral-100 no-underline transition-colors hover:text-white xl:text-[15px]"
               >
                 PRICING
               </Link>
-
-              {/* EXPLORE */}
-              <div
-                className="relative"
-                onMouseEnter={() => openMenu('EXPLORE')}
-                onMouseLeave={scheduleClose}
-              >
-                <button
-                  type="button"
-                  onClick={() => setActiveMenu(activeMenu === 'EXPLORE' ? null : 'EXPLORE')}
-                  aria-expanded={activeMenu === 'EXPLORE'}
-                  className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-md px-3 font-heading text-base font-bold uppercase tracking-wide text-white transition-colors hover:bg-white/10"
-                >
-                  EXPLORE <ChevronDown className={`size-4 transition-transform ${activeMenu === 'EXPLORE' ? 'rotate-180' : ''}`} />
-                </button>
-
-                {activeMenu === 'EXPLORE' && (
-                  <div
-                    onMouseEnter={() => openMenu('EXPLORE')}
-                    onMouseLeave={scheduleClose}
-                    className="absolute right-0 top-full z-40 mt-2 w-60 rounded-2xl bg-white p-2 shadow-2xl ring-1 ring-black/10 dark:bg-neutral-900 dark:ring-white/10"
-                  >
-                    {EXPLORE_LINKS.map((item) => (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        className="flex min-h-10 items-center rounded-lg px-3 py-1.5 font-heading text-lg leading-tight text-primary-700 no-underline transition-colors hover:bg-primary-50 dark:text-primary-100 dark:hover:bg-white/10"
-                      >
-                        {item.name}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
             </nav>
 
-            <div className="flex items-center gap-2.5">
-              <div className="hidden sm:block">
-                <SplitPillCTA size="sm" />
-              </div>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={onOpenCart}
+                title="View cart"
+                aria-label="View cart"
+                className="relative inline-flex size-10 cursor-pointer items-center justify-center rounded-md text-neutral-200 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <ShoppingCart className="size-5" />
+                {cartCount > 0 && (
+                  <span className="absolute right-0.5 top-0.5 grid min-w-4.5 place-items-center rounded-full bg-accent px-1 text-[11px] font-black leading-4 text-white">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleDark}
+                title={darkMode ? 'Turn on light mode' : 'Turn on dark mode'}
+                aria-label={darkMode ? 'Turn on light mode' : 'Turn on dark mode'}
+                className="inline-flex size-10 cursor-pointer items-center justify-center rounded-md text-neutral-200 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                {darkMode ? <Moon className="size-5" /> : <Sun className="size-5" />}
+              </button>
+
+              <Link
+                to="/quote"
+                className="ml-1 hidden items-center gap-1.5 rounded-full bg-accent px-5 py-2.5 font-heading text-sm font-black tracking-wide text-white uppercase no-underline shadow-md shadow-accent/25 transition hover:bg-accent-600 sm:inline-flex"
+              >
+                GET A FREE PROOF
+                <ArrowRight className="size-4" />
+              </Link>
+
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
                 aria-label="Open menu"
-                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-md border-2 border-white/40 bg-white/5 text-white transition-colors hover:bg-white/15 lg:hidden"
+                className="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border border-white/25 bg-white/5 text-white transition-colors hover:bg-white/15 lg:hidden"
               >
-                <Menu className="size-6" />
+                <Menu className="size-5" />
               </button>
             </div>
           </div>
@@ -362,7 +280,7 @@ export default function Header({ darkMode, onToggleDark, cartCount, onOpenCart }
 
       {/* Sticky Scroll Header / Mobile Peek Bar */}
       <div
-        className={`fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-primary-900/95 shadow-lg shadow-primary-950/30 backdrop-blur-md transition-all duration-200 dark:bg-primary-950/95 ${
+        className={`fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-neutral-900/95 shadow-lg shadow-black/30 backdrop-blur-md transition-all duration-200 ${
           scrolled ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'
         }`}
       >
@@ -372,7 +290,13 @@ export default function Header({ darkMode, onToggleDark, cartCount, onOpenCart }
           </Link>
 
           <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end md:gap-2.5">
-            <SplitPillCTA size="sm" />
+            <Link
+              to="/quote"
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 font-heading text-xs font-black tracking-wide text-white uppercase no-underline shadow transition hover:bg-accent-600 sm:text-sm"
+            >
+              GET A FREE PROOF
+              <ArrowRight className="size-4" />
+            </Link>
             <div className="flex items-center gap-1 sm:gap-2">
               <button
                 type="button"

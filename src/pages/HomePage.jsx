@@ -9,7 +9,6 @@ import {
   Star,
   Zap,
 } from 'lucide-react'
-import SplitPillCTA from '../components/SplitPillCTA'
 import StyleIcon from '../components/StyleIcon'
 import { MaskedText, RevealBlock } from '../components/TextReveal'
 import { ASSETS } from '../data/assets'
@@ -18,11 +17,9 @@ import {
   ALL_PATCH_STYLES_ALPHA,
   BLOG_POSTS,
   CONTACT,
-  PATCH_TYPES,
   PROCESS_STEPS,
   PURPOSES,
   REVIEWS,
-  TRUSTED_CLIENTS,
   VALUE_PROPS,
   WHY_CHOOSE_ROWS,
 } from '../data/siteData'
@@ -37,44 +34,6 @@ function FiveStars({ className = 'size-5 fill-accent text-accent' }) {
   )
 }
 
-const BACKING_SPECS = [
-  {
-    id: 'iron-on',
-    label: 'Iron-On',
-    badge: 'Most Popular',
-    summary: 'Heat-activated adhesive melts cleanly into cotton, denim, and canvas in ~30 seconds.',
-    bestFor: 'Jackets, hoodies, totes & casual caps',
-  },
-  {
-    id: 'velcro',
-    label: 'Velcro',
-    badge: 'Tactical',
-    summary: 'Stitched hook-and-loop backing lets crews swap patches across vests, packs, and hats.',
-    bestFor: 'Tactical gear, morale patches & uniforms',
-  },
-  {
-    id: 'sew-on',
-    label: 'Sew-On',
-    badge: 'Permanent',
-    summary: 'Clean unbacked twill or canvas ready for commercial industrial stitching.',
-    bestFor: 'Heavy workwear, leather & fire gear',
-  },
-  {
-    id: 'merrowed',
-    label: 'Merrowed Edge',
-    badge: 'Border',
-    summary: 'Thick raised overlock stitch wraps circles, ovals, squares, and classic shields.',
-    bestFor: 'Classic geometric & crest patches',
-  },
-  {
-    id: 'hot-cut',
-    label: 'Laser Hot-Cut',
-    badge: 'Border',
-    summary: 'Precision heat-sealed flat edge follows intricate die-cut silhouettes cleanly.',
-    bestFor: 'Custom shapes, mascots & sharp corners',
-  },
-]
-
 const ESTIMATOR_TYPES = [
   { id: 'embroidered', label: 'Embroidered', minQty: 10 },
   { id: 'woven', label: 'Woven', minQty: 10 },
@@ -86,12 +45,10 @@ const ESTIMATOR_TYPES = [
 export default function HomePage() {
   const featuredPost = BLOG_POSTS[0]
   const secondaryPosts = BLOG_POSTS.slice(1)
-  const [activeSpecId, setActiveSpecId] = useState('iron-on')
   const [estType, setEstType] = useState('embroidered')
   const [estSize, setEstSize] = useState(3)
   const [estQty, setEstQty] = useState(100)
 
-  const activeSpec = BACKING_SPECS.find((s) => s.id === activeSpecId) || BACKING_SPECS[0]
   const activeTypeMeta = ESTIMATOR_TYPES.find((t) => t.id === estType) || ESTIMATOR_TYPES[0]
   const effectiveQty = Math.max(activeTypeMeta.minQty, estQty)
   const estUnitPrice = lookupUnitPrice({
@@ -104,18 +61,22 @@ export default function HomePage() {
 
   return (
     <main id="content" className="relative overflow-x-clip">
-      {/* SECTION 1: Hero Banner + BUILD YOUR PERFECT PATCH 6-Card Grid */}
-      <div className="relative isolate -mt-[calc(6rem+var(--below-main-nav-height,2.5rem))] overflow-x-clip pt-[calc(6rem+var(--below-main-nav-height,2.5rem))] pb-14">
-        {/* Background photo + subtle blur + teal gradient overlay */}
+      {/* SECTION 1: Hero Banner */}
+      <div className="relative isolate overflow-x-clip py-16 sm:py-20">
+        {/* Crisp background photo + directional vignette & warm tactical glow */}
         <img
           src={ASSETS.wallOPatches}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 -z-20 size-full scale-[1.03] object-cover object-center blur-[2.5px]"
+          className="absolute inset-0 -z-20 size-full object-cover object-right contrast-[1.06] saturate-[1.12] md:object-center"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-linear-to-b from-primary-950/65 via-primary-900/55 to-primary-700/75 dark:from-primary-950/75 dark:via-primary-950/65 dark:to-primary-950/90"
+          className="absolute inset-0 -z-10 bg-linear-to-r from-primary-950/90 via-primary-950/60 to-primary-950/10 dark:from-primary-950/92 dark:via-primary-950/68 dark:to-primary-950/20"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_18%_48%,rgba(232,89,12,0.20),transparent_52%)]"
         />
 
         <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:pt-10">
@@ -137,7 +98,7 @@ export default function HomePage() {
                 immediate
                 className="mx-auto mt-7 max-w-lg text-lg leading-relaxed text-white/95 sm:text-xl lg:mx-0"
               >
-                Factory-direct embroidered, woven, PVC, and leather patches for uniforms, merch drops, and field gear—with free artwork revisions.
+                Upgrade your uniforms, merch drops, and field gear with factory-direct patches. Choose from embroidered, woven, PVC, or leather—backed by free artwork revisions.
               </RevealBlock>
 
               <RevealBlock
@@ -163,92 +124,30 @@ export default function HomePage() {
                 </Link>
               </RevealBlock>
             </div>
-
-            <div className="order-1 lg:order-2 lg:col-span-6">
-              <div className="drop-shadow-[0_22px_24px_rgba(0,0,0,0.45)]">
-                <img
-                  src={ASSETS.miscPatchStyles}
-                  alt="A custom cluster of five Patch4Ever patches: a round navy-and-orange mountain compass, a lightning bolt and pine flame, an olive-and-gold tactical crest, a hexagonal leather bear patch, and a burgundy campout oval."
-                  title="Custom Patch4Ever Patch Styles"
-                  className="mx-auto h-auto w-full max-w-[340px] sm:max-w-md lg:max-w-[40rem]"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Rule-flanked Divider Heading */}
-          <h2 className="mt-10 flex items-center gap-4 font-heading text-base font-medium tracking-[0.14em] whitespace-nowrap text-white uppercase sm:gap-6 sm:text-xl sm:tracking-[0.2em] lg:text-2xl before:h-px before:flex-1 before:bg-white/40 after:h-px after:flex-1 after:bg-white/40">
-            SELECT YOUR PATCH CONSTRUCTION
-          </h2>
-
-          {/* 6 Stitched Patch Type Cards (3x2 compact grid on mobile, 6-col on desktop) */}
-          <div className="mt-8 grid grid-cols-3 gap-x-4 gap-y-9 lg:grid-cols-6 lg:gap-6">
-            {PATCH_TYPES.map((type) => (
-              <Link key={type.id} to={type.href} className="patch-type-link group">
-                <div
-                  className="patch-type-patch mx-auto aspect-square w-full max-w-[186px] !p-2 sm:!p-3"
-                  style={{ transform: `rotate(${type.tilt})` }}
-                >
-                  <img
-                    src={type.image}
-                    alt={`${type.name} patches`}
-                    className="size-full rounded-lg object-cover sm:rounded-xl"
-                  />
-                  <span className="patch-type-tag !px-2 !text-[11px] sm:!px-2.5 sm:!text-[13px]">As low as {type.fromPrice}</span>
-                </div>
-                <span className="mt-4 block font-heading text-lg font-bold tracking-tight text-white sm:mt-5 sm:text-2xl">
-                  {type.name}
-                </span>
-              </Link>
-            ))}
           </div>
         </div>
       </div>
 
-      {/* SECTION 2: Value Proposition Trust Strip */}
-      <section className="relative z-10 bg-neutral-50 shadow-md dark:bg-neutral-800">
-        <ul className="mx-auto flex w-fit max-w-7xl flex-col items-start justify-center gap-x-8 gap-y-2.5 px-4 py-4 font-heading text-base font-bold text-primary-600 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:py-3 sm:text-lg xl:gap-x-10 2xl:text-xl dark:text-white">
-          {VALUE_PROPS.map((label) => (
-            <li key={label} className="flex items-center gap-2.5 whitespace-nowrap">
-              <Star className="size-5 shrink-0 fill-accent-600 text-accent-600 dark:fill-accent-400 dark:text-accent-400" />
-              <span>{label}</span>
-            </li>
+      {/* SECTION 2: Value Proposition Continuous Ticker Strip */}
+      <section className="marquee-wrapper relative z-10 overflow-hidden bg-neutral-50 py-3.5 shadow-md dark:bg-neutral-800">
+        <div
+          className="marquee-track items-center !gap-10 font-heading text-base font-bold text-primary-600 sm:text-lg 2xl:text-xl dark:text-white"
+          style={{ animationDuration: '26s' }}
+        >
+          {[0, 1].map((dupIdx) => (
+            <ul
+              key={dupIdx}
+              aria-hidden={dupIdx === 1 || undefined}
+              className="flex shrink-0 items-center gap-10"
+            >
+              {VALUE_PROPS.map((label) => (
+                <li key={`${dupIdx}-${label}`} className="flex items-center gap-2.5 whitespace-nowrap">
+                  <Star className="size-5 shrink-0 fill-accent-600 text-accent-600 dark:fill-accent-400 dark:text-accent-400" />
+                  <span>{label}</span>
+                </li>
+              ))}
+            </ul>
           ))}
-        </ul>
-      </section>
-
-      {/* SECTION 2B: Trusted by Top Organizations (Moved up for immediate social proof) */}
-      <section className="overflow-hidden border-b border-primary-100 bg-white py-12 shadow-sm dark:border-neutral-800 dark:bg-neutral-800/50">
-        <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
-          <MaskedText
-            as="h2"
-            text="Trusted by Crews, Brands & Organizations"
-            delay={0}
-            wordStep={50}
-            className="font-heading text-3xl leading-tight font-bold text-balance text-primary md:text-4xl dark:text-accent"
-          />
-          <RevealBlock as="p" variant="fade-up" delay={140} className="mt-2 text-sm text-neutral-600 sm:text-base dark:text-neutral-300">
-            From emergency responders and outdoor outfitters to national teams and merch studios.
-          </RevealBlock>
-        </div>
-
-        <div className="marquee-wrapper mt-8 overflow-hidden py-2">
-          <div className="marquee-track">
-            {[...TRUSTED_CLIENTS, ...TRUSTED_CLIENTS].map((client, idx) => (
-              <div
-                key={`${client.name}-${idx}`}
-                className="client-patch"
-                style={{ transform: `rotate(${client.tilt})` }}
-              >
-                <span className="client-patch-stitch" aria-hidden="true" />
-                <img
-                  src={client.src}
-                  alt={client.name}
-                  className="max-h-20 w-auto max-w-[10.5rem] object-contain"
-                />
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -274,129 +173,39 @@ export default function HomePage() {
 
             <div className="mt-6 space-y-4 text-base leading-relaxed text-neutral-700 dark:text-neutral-200">
               <RevealBlock as="p" variant="blur-up" delay={260}>
-                We manufacture custom patches built for real-world wear—whether you’re outfitting fire and police units, workwear fleets, sports rosters, or retail headwear. Choose from{' '}
+                We produce patches suitable for use – for example, for police and fire forces, employees, sports teams and shop staff. From personalised{' '}
                 <Link to="/embroidered-patches" className="stitched-inline-link font-semibold text-primary-700 hover:text-primary-600 dark:text-primary-300 dark:hover:text-primary-200">
-                  custom embroidered patches
+                  stitched
                 </Link>
                 ,{' '}
                 <Link to="/iron-on-patches" className="stitched-inline-link font-semibold text-primary-700 hover:text-primary-600 dark:text-primary-300 dark:hover:text-primary-200">
-                  iron-on patches
+                  iron on
                 </Link>
-                , woven, molded PVC, dye-sublimated printed, and laser-engraved leather. Put them anywhere from{' '}
+                , woven, PVC, sublimation and laser cut leather patches – we can attach these to a variety of items including personalised{' '}
                 <Link to="/jacket-patches" className="stitched-inline-link font-semibold text-primary-700 hover:text-primary-600 dark:text-primary-300 dark:hover:text-primary-200">
-                  custom jacket patches
+                  jackets
                 </Link>{' '}
-                to{' '}
+                and easily replaceable{' '}
                 <Link to="/velcro-patches" className="stitched-inline-link font-semibold text-primary-700 hover:text-primary-600 dark:text-primary-300 dark:hover:text-primary-200">
-                  removable Velcro patches
+                  Velcro patches
                 </Link>{' '}
-                that swap cleanly between uniforms and packs.
+                (for attaching to both uniforms and bags).
               </RevealBlock>
               <RevealBlock as="p" variant="blur-up" delay={360}>
-                Every order begins with a complimentary digital proof and unlimited revisions—you pay only after you sign off. Minimums start at 10 pieces, with free continental US shipping.
+                Each order receives a free sample (which can be reworked as often as needed). Payment is made once you are happy with your order. Orders can be as small as 10 items. Shipping within the USA is free.
               </RevealBlock>
             </div>
-
-            <RevealBlock
-              as="div"
-              variant="stitch-line"
-              delay={440}
-              aria-hidden="true"
-              className="mt-7 border-t border-dashed border-primary-200 dark:border-primary-800"
-            />
-
-            <RevealBlock variant="scale-up" delay={500} className="pt-6">
-              <p className="mb-4 font-heading text-xl font-bold text-primary-800 dark:text-white">
-                Send us your design and get a free proof.
-              </p>
-              <SplitPillCTA />
-            </RevealBlock>
           </div>
 
           {/* Right Column */}
-          <div className="space-y-8 lg:col-span-6">
-            {/* CHOOSE YOUR PATCH TYPE Card */}
-            <div className="stitched-card rounded-3xl bg-white p-6 shadow-md sm:p-7 dark:bg-neutral-800">
-              <h3 className="font-heading text-xl font-bold text-primary-800 uppercase dark:text-primary-200">
-                CHOOSE YOUR PATCH TYPE
-              </h3>
-
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {[PATCH_TYPES[0], PATCH_TYPES[1], PATCH_TYPES[2], PATCH_TYPES[3], PATCH_TYPES[5], PATCH_TYPES[4]].map(
-                  (type) => (
-                    <Link
-                      key={type.id}
-                      to={type.href}
-                      className="group flex items-center gap-3 rounded-2xl p-1.5 no-underline transition-colors hover:bg-primary-50 dark:hover:bg-white/5"
-                    >
-                      <img
-                        src={type.image}
-                        alt={type.name}
-                        className="size-12 shrink-0 rounded-xl bg-white object-cover shadow-xs ring-1 ring-neutral-900/10 sm:size-14"
-                      />
-                      <div>
-                        <span className="block font-heading text-base font-bold leading-tight text-primary-800 group-hover:text-primary-600 dark:text-white">
-                          {type.name}
-                        </span>
-                        <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                          from {type.fromPrice}
-                        </span>
-                      </div>
-                    </Link>
-                  ),
-                )}
-              </div>
-
-              <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-dashed border-primary-100 pt-4 text-sm text-neutral-600 dark:border-primary-800 dark:text-neutral-300">
-                <span>Starting prices are for bulk orders.</span>
-                <Link
-                  to="/pricing"
-                  className="font-semibold text-primary-700 underline decoration-primary-300 underline-offset-4 hover:decoration-primary-600 dark:text-primary-300"
-                >
-                  Compare all prices
-                </Link>
-              </div>
-            </div>
-
-            {/* Interactive Backing & Border Quick-Compare */}
-            <div className="stitched-card rounded-3xl bg-white p-6 shadow-md sm:p-7 dark:bg-neutral-800">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-heading text-xl font-bold text-primary-800 uppercase dark:text-primary-200">
-                  COMPARE BACKINGS &amp; BORDERS
-                </h3>
-                <span className="rounded-full bg-accent/15 px-2.5 py-0.5 font-heading text-xs font-bold text-accent-700 uppercase dark:text-accent-300">
-                  {activeSpec.badge}
-                </span>
-              </div>
-
-              <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Patch backing and border options">
-                {BACKING_SPECS.map((spec) => {
-                  const selected = spec.id === activeSpec.id
-                  return (
-                    <button
-                      key={spec.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => setActiveSpecId(spec.id)}
-                      className={`cursor-pointer rounded-full px-3.5 py-1.5 font-heading text-xs font-bold uppercase tracking-wide transition ${
-                        selected
-                          ? 'bg-primary-700 text-white shadow-sm dark:bg-accent'
-                          : 'bg-neutral-100 text-neutral-700 hover:bg-primary-50 dark:bg-neutral-700 dark:text-neutral-200'
-                      }`}
-                    >
-                      {spec.label}
-                    </button>
-                  )
-                })}
-              </div>
-
-              <div className="mt-4 rounded-2xl border border-dashed border-primary-200 bg-primary-50/60 p-4 dark:border-primary-800 dark:bg-neutral-900/60">
-                <p className="text-sm leading-relaxed text-neutral-800 dark:text-neutral-100">{activeSpec.summary}</p>
-                <p className="mt-2 text-xs font-semibold text-primary-700 dark:text-primary-300">
-                  Best for: <span className="text-neutral-700 dark:text-neutral-200">{activeSpec.bestFor}</span>
-                </p>
-              </div>
+          <div className="flex items-center justify-center lg:col-span-6">
+            <div className="drop-shadow-[0_22px_24px_rgba(0,0,0,0.45)]">
+              <img
+                src={ASSETS.miscPatchStyles}
+                alt="A custom cluster of five Patch4Ever patches: a round navy-and-orange mountain compass, a lightning bolt and pine flame, an olive-and-gold tactical crest, a hexagonal leather bear patch, and a burgundy campout oval."
+                title="Custom Patch4Ever Patch Styles"
+                className="mx-auto h-auto w-full max-w-md lg:max-w-lg"
+              />
             </div>
           </div>
         </div>
@@ -425,7 +234,7 @@ export default function HomePage() {
             <div className="text-center lg:col-span-6 lg:text-left">
               <MaskedText
                 as="h2"
-                text="YOUR PATCH. YOUR HATS. ONE ORDER."
+                text="From Patch to Crown—Custom Caps Done Right."
                 delay={0}
                 wordStep={48}
                 className="font-heading text-5xl leading-[0.95] font-black text-balance text-white uppercase md:text-6xl"
@@ -451,7 +260,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-4xl text-center">
           <MaskedText
             as="h2"
-            text="Engineered for Uniforms, Brands & Crews"
+            text="Custom-Forged for Crews, Brands & Everyday Duty"
             delay={0}
             wordStep={40}
             className="m-0 font-heading text-4xl leading-tight font-bold text-balance text-primary md:text-5xl dark:text-accent"
@@ -483,19 +292,24 @@ export default function HomePage() {
 
           {/* Right FIND YOUR PATCH STYLE Card */}
           <div className="lg:col-span-6">
-            <div className="stitched-card rounded-3xl bg-white p-6 shadow-md sm:p-8 dark:bg-neutral-800">
-              <h3 className="font-heading text-2xl font-bold text-primary-800 uppercase dark:text-primary-200">
-                FIND YOUR PATCH STYLE
-              </h3>
+            <div className="stitched-card patch-style-board rounded-3xl p-6 shadow-xl sm:p-8">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-heading text-2xl font-bold text-primary-800 uppercase dark:text-white">
+                  FIND YOUR PATCH STYLE
+                </h3>
+                <span className="rounded-full bg-accent/15 px-3 py-1 font-heading text-xs font-bold tracking-wider text-accent-700 uppercase dark:text-accent-300">
+                  20+ Styles
+                </span>
+              </div>
 
-              <div className="mt-5 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
+              <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {ALL_PATCH_STYLES_ALPHA.map((style) => (
                   <Link
                     key={style.href}
                     to={style.href}
-                    className="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 font-semibold text-neutral-900 no-underline transition hover:bg-primary-50 dark:text-neutral-100 dark:hover:bg-white/5"
+                    className="group flex items-center gap-3 rounded-xl border border-neutral-200/80 bg-white/75 px-3 py-2 font-semibold text-neutral-900 no-underline shadow-xs transition duration-150 hover:border-accent/60 hover:bg-accent/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-100 dark:hover:border-accent/60 dark:hover:bg-accent/15"
                   >
-                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-700 transition group-hover:bg-primary-600 group-hover:text-white dark:bg-primary-900 dark:text-primary-200">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-100 text-primary-700 transition-colors group-hover:bg-accent group-hover:text-white dark:bg-primary-900/90 dark:text-primary-200 dark:group-hover:bg-accent dark:group-hover:text-white">
                       <StyleIcon name={style.icon} className="size-4" />
                     </span>
                     <span className="text-sm sm:text-[15px]">{style.name}</span>
@@ -547,13 +361,6 @@ export default function HomePage() {
                 </p>
               </RevealBlock>
             ))}
-          </div>
-
-          <div className="mt-14 text-center">
-            <p className="mb-4 font-heading text-xl font-bold text-neutral-900 dark:text-white">
-              Start with step one today.
-            </p>
-            <SplitPillCTA />
           </div>
         </div>
       </section>
@@ -686,15 +493,6 @@ export default function HomePage() {
               </div>
             </RevealBlock>
           ))}
-        </div>
-
-        <div className="mt-10 text-center">
-          <Link
-            to="/reviews"
-            className="inline-flex min-h-12 items-center gap-2 rounded-full bg-primary-700 px-7 py-3 font-heading text-lg font-bold text-white uppercase no-underline shadow-md transition hover:bg-primary-800"
-          >
-            READ MORE CUSTOMER REVIEWS →
-          </Link>
         </div>
       </section>
 
